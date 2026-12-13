@@ -28,7 +28,7 @@ safe append; `analyze` reads it back.
 
 Running it for days: keep `npm run poll` running on an always-on machine, schedule
 `npm run poll:once` with cron / Windows Task Scheduler, or push to a GitHub repo and let
-`.github/workflows/poll.yml` run it every 15 min and commit the data.
+`.github/workflows/poll.yml` run it every 20 min and commit the data.
 
 ## Trip planner (`npm run plan`)
 Builds a typical wait per waypoint for every 30-minute slot (IST) from `data/route.jsonl`, then
