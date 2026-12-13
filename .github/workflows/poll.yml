@@ -3,7 +3,8 @@
 
 name: poll-crowd
 on:
-  schedule: [{ cron: "7,22,37,52 * * * *" }]
+  schedule:
+    - cron: "7,22,37,52 * * * *"
   workflow_dispatch:
 permissions: { contents: write }
 concurrency: { group: poll, cancel-in-progress: false }
