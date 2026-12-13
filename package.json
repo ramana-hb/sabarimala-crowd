@@ -1,0 +1,20 @@
+{
+  "name": "sabarimala-crowd",
+  "version": "0.4.0",
+  "private": true,
+  "type": "module",
+  "description": "Polls the Sabarimala portal's queue/crowd panel and logs readings for later analysis",
+  "engines": {
+    "node": ">=22.6"
+  },
+  "scripts": {
+    "poll": "node --experimental-strip-types --no-warnings src/poll.ts",
+    "poll:once": "node --experimental-strip-types --no-warnings src/poll.ts --once",
+    "dump": "node --experimental-strip-types --no-warnings src/poll.ts --dump",
+    "analyze": "node --experimental-strip-types --no-warnings src/analyze.ts",
+    "test": "node --experimental-strip-types --no-warnings --test src/parse.test.ts",
+    "analyze:route": "node --experimental-strip-types --no-warnings src/analyze-route.ts",
+    "plan": "node --experimental-strip-types --no-warnings src/plan.ts",
+    "report": "node --experimental-strip-types --no-warnings src/report.ts"
+  }
+}
