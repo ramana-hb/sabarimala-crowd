@@ -1,8 +1,8 @@
-# Optional: run the poller from GitHub Actions every 20 min and commit the data back.
+# Optional: run the poller from GitHub Actions every 15 min and commit the data back.
 # GitHub's cron is best-effort (runs can be delayed or skipped at busy times).
 name: poll-crowd
 on:
-  schedule: [{ cron: "*/20 * * * *" }]
+  schedule: [{ cron: "*/15 * * * *" }]
   workflow_dispatch:
 permissions: { contents: write }
 concurrency: { group: poll, cancel-in-progress: false }
