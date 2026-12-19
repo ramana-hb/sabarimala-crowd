@@ -402,3 +402,4 @@
 {"fetchedAt":"2026-12-19T01:00:24.606Z","fetchedAtIST":"2026-12-19 06:30","siteUpdated":"6:28 AM","crowdLevel":"Moderate","waits":{"Pampa":20,"Sannidhanam":90},"queueFlow":"Slow-Moving Monitoring","ok":true}
 {"fetchedAt":"2026-12-19T01:15:25.229Z","fetchedAtIST":"2026-12-19 06:45","siteUpdated":"6:28 AM","crowdLevel":"Moderate","waits":{"Pampa":20,"Sannidhanam":90},"queueFlow":"Slow-Moving Monitoring","ok":true}
 {"fetchedAt":"2026-12-19T01:30:24.768Z","fetchedAtIST":"2026-12-19 07:00","siteUpdated":"6:28 AM","crowdLevel":"Moderate","waits":{"Pampa":20,"Sannidhanam":90},"queueFlow":"Slow-Moving Monitoring","ok":true}
+{"fetchedAt":"2026-12-19T01:45:22.514Z","fetchedAtIST":"2026-12-19 07:15","siteUpdated":"6:28 AM","crowdLevel":"Moderate","waits":{"Pampa":20,"Sannidhanam":90},"queueFlow":"Slow-Moving Monitoring","ok":true}
