@@ -9,7 +9,7 @@ npm run poll:once   # one reading, check the output looks right
 npm run poll        # keep polling (INTERVAL_MIN=15 by default, never below 10)
 npm run report      # rebuild report/index.html (the poller also does this after every poll)
 npm run plan        # best time to leave Pamba, reach Sannidhanam, get darshan
-                    #   options: -- --days weekend|weekday  --trek 210
+                    #   options: -- --days weekend|weekday|mon..sun  --trek 210
 npm run analyze:route  # per-waypoint wait by IST hour
 npm run analyze     # average wait by IST hour + quietest weekday/hour slots
 npm run dump        # if values come out null: saves raw HTML to data/last.html

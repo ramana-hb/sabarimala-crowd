@@ -1,10 +1,12 @@
 // Builds a self-contained static page, report/index.html, from data/route.jsonl (+ data/readings.jsonl).
 //   npm run report      (the poller also rebuilds it after every poll)
 import { readFile, writeFile, mkdir } from "node:fs/promises";
-import { buildModel, readLines, ROUTE, NADA_CLOSED, SLOT, type RouteLine } from "./model.ts";
+import { buildModel, readLines, ROUTE, NADA_CLOSED, SLOT, DOW_KEYS, type RouteLine } from "./model.ts";
 import { istStamp } from "./parse.ts";
+import { buildInsights, type Reading } from "./insights.ts";
 
 const ROUTE_FILE = process.env.ROUTE_FILE ?? "data/route.jsonl";
+const READINGS_FILE = process.env.READINGS_FILE ?? "data/readings.jsonl";
 const OUT = process.env.REPORT_FILE ?? "report/index.html";
 const TREK = Number(process.env.TREK_MIN ?? 180);
 
@@ -25,8 +27,9 @@ export async function buildReport(): Promise<string> {
     lastIST: last ? istStamp(new Date(last.fetchedAt)) : null,
     latest: last?.summary?.points ?? [],
     route: ROUTE, closed: NADA_CLOSED, slot: SLOT, trek: TREK,
-    models: { all: buildModel(lines, "all", TREK), weekday: buildModel(lines, "weekday", TREK), weekend: buildModel(lines, "weekend", TREK) },
+    models: Object.fromEntries((["all", "weekday", "weekend", ...DOW_KEYS] as const).map((d) => [d, buildModel(lines, d, TREK)])),
     recent,
+    ins: buildInsights(lines, (await readText(READINGS_FILE)).split("\n").filter(Boolean).flatMap((l): Reading[] => { try { return [JSON.parse(l)]; } catch { return []; } })),
   };
   const html = TEMPLATE.replace("/*DATA*/null", JSON.stringify(data).replace(/</g, "\\u003c"));
   await mkdir(OUT.replace(/\/[^/]+$/, ""), { recursive: true });
@@ -45,7 +48,7 @@ const TEMPLATE = String.raw`<!DOCTYPE html>
 *{box-sizing:border-box}body{margin:0;font:14px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--text)}
 main{max-width:1100px;margin:0 auto;padding:24px 16px 48px}h1{font-size:22px;margin:0 0 4px}h2{font-size:16px;margin:0 0 4px}
 .sub{color:var(--text2);margin:0 0 16px}.card{background:var(--surface);border:1px solid var(--grid);border-radius:10px;padding:16px;margin:16px 0}
-.filters{display:flex;gap:8px;align-items:center;margin:8px 0 0}.filters button{font:inherit;padding:6px 12px;border-radius:16px;border:1px solid var(--line);background:var(--surface);color:var(--text);cursor:pointer}
+.filters{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0 0}.filters button{font:inherit;padding:6px 12px;border-radius:16px;border:1px solid var(--line);background:var(--surface);color:var(--text);cursor:pointer}
 .filters button[aria-pressed=true]{background:var(--text);color:var(--surface);border-color:var(--text)}
 .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}.tile{background:var(--surface);border:1px solid var(--grid);border-radius:10px;padding:14px}
 .tile .k{color:var(--text2);font-size:12px}.tile .v{font-size:28px;font-weight:600;font-variant-numeric:tabular-nums}.tile .n{color:var(--text2);font-size:12px}
@@ -54,11 +57,20 @@ svg{display:block;width:100%;height:auto;overflow:visible}svg text{fill:var(--te
 table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--grid)}th{color:var(--text2);font-weight:500}
 details summary{cursor:pointer;color:var(--text2)}.legend{display:flex;gap:4px;align-items:center;color:var(--text2);font-size:12px;margin-top:8px}.legend i{display:inline-block;width:22px;height:10px}
 .note{color:var(--text2);font-size:12px;margin-top:8px}.best{font-weight:600}
+nav.toc{position:sticky;top:0;z-index:5;background:var(--bg);padding:8px 0;margin:8px 0 0;display:flex;flex-wrap:wrap;gap:6px 14px;border-bottom:1px solid var(--grid)}nav.toc a{color:var(--text2);text-decoration:none;font-size:13px}nav.toc a:hover{color:var(--text)}
+h3.sec{font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--text2);margin:32px 0 0}
+.scroll{overflow-x:auto}.num{text-align:right}th.num{text-align:right}td.dim{color:var(--text2)}
+.bar{display:inline-block;height:8px;border-radius:2px;background:var(--s1);vertical-align:middle;margin-right:6px}
+.controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}.controls select,.controls input,.controls button,.controls a{font:inherit;padding:5px 10px;border-radius:6px;border:1px solid var(--line);background:var(--surface);color:var(--text);text-decoration:none}
+.controls button{cursor:pointer}#t-raw th{cursor:pointer;white-space:nowrap;position:sticky;top:0;background:var(--surface)}#t-raw td{white-space:nowrap}#t-raw{font-size:12.5px}.rawwrap{max-height:70vh;overflow:auto;border:1px solid var(--grid);border-radius:6px}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px}
 </style></head><body><main>
 <h1>Sabarimala crowd analysis</h1>
 <p class="sub" id="meta"></p>
 <div class="filters" role="group" aria-label="Days"><span style="color:var(--text2)">Days:</span>
-<button data-d="all" aria-pressed="true">All</button><button data-d="weekday" aria-pressed="false">Weekdays</button><button data-d="weekend" aria-pressed="false">Weekends</button></div>
+<button data-d="all" aria-pressed="true">All</button><button data-d="weekday" aria-pressed="false">Weekdays</button><button data-d="weekend" aria-pressed="false">Weekends</button><span style="width:8px"></span><button data-d="mon" aria-pressed="false">Mon</button><button data-d="tue" aria-pressed="false">Tue</button><button data-d="wed" aria-pressed="false">Wed</button><button data-d="thu" aria-pressed="false">Thu</button><button data-d="fri" aria-pressed="false">Fri</button><button data-d="sat" aria-pressed="false">Sat</button><button data-d="sun" aria-pressed="false">Sun</button></div>
+<nav class="toc"><a href="#plan">Trip plan</a><a href="#s-daily">Day by day</a><a href="#s-wk">Day of week</a><a href="#s-dow">Weekday × hour</a><a href="#s-wp">Waypoints</a><a href="#s-state">What goes with long waits</a><a href="#s-bus">Bus arrivals</a><a href="#s-raw">Raw data</a></nav>
+<span id="plan"></span>
 
 <div class="tiles" style="margin-top:16px" id="tiles"></div>
 
@@ -72,6 +84,26 @@ details summary{cursor:pointer;color:var(--text2)}.legend{display:flex;gap:4px;a
 <div class="card"><h2>Last 3 days at Sannidhanam</h2><p class="sub">Every reading, so you can see today against the typical day.</p><div id="c-recent"></div></div>
 
 <div class="card"><h2>Latest reading</h2><table id="t-latest"></table></div>
+<h3 class="sec">More analysis</h3>
+<div class="card" id="s-daily"><h2>Day by day at Sannidhanam</h2><p class="sub">Average darshan queue per day (bar) with the shortest and longest reading (whisker). Dates are IST.</p><div id="c-daily"></div>
+<div class="scroll"><table id="t-daily" style="margin-top:8px"></table></div></div>
+
+<div class="card" id="s-wk"><h2>Each day of the week</h2><p class="sub">Typical Sannidhanam queue and the best time to leave Pamba, worked out separately for each weekday. Use the day buttons at the top to see that day's full plan. Each weekday rests only on the number of days shown in "Days of data", so until that reaches several, treat differences between days as early signs.</p><div class="scroll"><table id="t-wk"></table></div></div>
+
+<div class="card" id="s-dow"><h2>Darshan queue by weekday and hour</h2><p class="sub">Average Sannidhanam wait for each day of the week and IST hour. Blank cells have no readings yet; cells with few readings are unreliable.</p><div id="c-dow"></div><div class="legend" id="dow-legend"></div></div>
+
+<div class="card" id="s-wp"><h2>Waypoint statistics</h2><p class="sub">Over every reading in the data. "Busy" counts busy or crowded; "slow" counts moving slowly, held or not moving; "held" counts held for crowd control or not moving; "notice" is any closure or spot-booking message at that point.</p><div class="scroll"><table id="t-wp"></table></div></div>
+
+<div class="card" id="s-state"><h2>What goes with long darshan queues</h2><p class="sub">Sannidhanam wait grouped by what the portal reported at the same time. These are associations, not causes.</p><div class="grid2" id="g-state"></div></div>
+
+<div class="card" id="s-bus"><h2>KSRTC bus arrivals and the darshan queue</h2><p class="sub">Passengers arriving by KSRTC bus in an hour, against the Sannidhanam wait that hour and in the hours after. A higher correlation at a lag means arrivals tend to show up in the queue that many hours later.</p><div id="c-bus"></div><p class="note" id="bus-note"></p><div id="c-lag"></div></div>
+
+<div class="card" id="s-raw"><h2>Raw data</h2><p class="sub">Every reading, newest first. Click a column to sort. Waits are in minutes; for ranges like "0–10 min" the upper bound is used. "Portal" columns come from the main crowd panel polled at the same time.</p>
+<div class="controls"><label>Date <select id="raw-date"></select></label><input id="raw-q" type="search" placeholder="Filter text (e.g. held, spot, Fog)" size="28"><span id="raw-count" style="color:var(--text2)"></span>
+<span style="flex:1"></span><button id="raw-csv">Download CSV</button><a href="../data/route.jsonl" download>route.jsonl</a><a href="../data/readings.jsonl" download>readings.jsonl</a></div>
+<div class="rawwrap"><table id="t-raw"></table></div><div class="controls"><button id="raw-prev">‹ Prev</button><span id="raw-page" style="color:var(--text2)"></span><button id="raw-next">Next ›</button></div>
+<p class="note">The .jsonl files hold everything the poller saved, including the full feed under <code>raw</code>. FIELDS.md in the repo explains each field.</p></div>
+
 <p class="note">The planner splits the walking time evenly between waypoints and uses the typical wait at each point for the time you get there. Temple hours are assumptions (see src/model.ts). Treat results as rough until there are several days of data.</p>
 </main><div class="tip" id="tip"></div>
 <script>
@@ -144,6 +176,73 @@ function latest(){const t=$("#t-latest");t.innerHTML="<tr><th>Waypoint</th><th>C
 function render(days){const m=D.models[days];document.querySelectorAll(".filters button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.d===days));tiles(m);darshan(m);total(m);heat(m)}
 $("#meta").textContent=D.count+" waypoint readings"+(D.firstIST?", "+D.firstIST+" to "+D.lastIST+" IST":"")+". Page built "+D.generatedIST+" IST.";$("#trek").textContent=D.trek+" min";
 document.querySelectorAll(".filters button").forEach(b=>b.onclick=()=>render(b.dataset.d));render("all");recent();latest();
+const I=D.ins, esc=v=>String(v).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"})[c]), f=v=>v==null?'<td class="num dim">–</td>':'<td class="num">'+v+'</td>';
+const ramp7=["--r0","--r1","--r2","--r3","--r4","--r5","--r6"];
+function daily(){const box=$("#c-daily"),ds=I.daily;box.innerHTML="";if(!ds.length){box.textContent="No data yet.";return}
+ const svg=el("svg",{viewBox:"0 0 "+W+" "+H,role:"img","aria-label":"Daily darshan queue"});box.appendChild(svg);const ih=H-M.t-M.b;const ymax=niceMax(Math.max(...ds.map(d=>d.sMax||0)));const y=v=>M.t+ih-(v/ymax)*ih;
+ const g=el("g",{},svg);const step=ymax<=60?15:ymax<=180?30:60;for(let v=0;v<=ymax;v+=step){el("line",{x1:M.l,x2:W-M.r,y1:y(v),y2:y(v),stroke:"var(--grid)"},g);const t=el("text",{x:M.l-6,y:y(v)+4,"text-anchor":"end"},g);t.textContent=v+(v?"m":"")}
+ const bw=Math.min(60,(W-M.l-M.r)/ds.length);ds.forEach((d,i)=>{const cx=M.l+(i+.5)*(W-M.l-M.r)/ds.length;
+  if(d.sAvg!=null){el("rect",{x:cx-bw*.35,y:y(d.sAvg),width:bw*.7,height:M.t+ih-y(d.sAvg),rx:3,fill:"var(--r2)"},svg);el("line",{x1:cx,x2:cx,y1:y(d.sMin),y2:y(d.sMax),stroke:"var(--r6)","stroke-width":1.5},svg);
+   for(const v of[d.sMin,d.sMax])el("line",{x1:cx-6,x2:cx+6,y1:y(v),y2:y(v),stroke:"var(--r6)","stroke-width":1.5},svg)}
+  const t=el("text",{x:cx,y:H-8,"text-anchor":"middle"},svg);t.textContent=d.date.slice(5)+" "+d.dow;
+  const hit=el("rect",{x:cx-(W-M.l-M.r)/ds.length/2,y:M.t,width:(W-M.l-M.r)/ds.length,height:ih,fill:"transparent"},svg);
+  hit.addEventListener("mousemove",e=>showTip(e,"<b>"+d.date+" ("+d.dow+")</b><br>Avg "+d.sAvg+" min, range "+d.sMin+"–"+d.sMax+"<br>"+d.n+" readings"));hit.addEventListener("mouseleave",hideTip)});
+ $("#t-daily").innerHTML='<tr><th>Date</th><th>Day</th><th class="num">Readings</th><th class="num">Sannidhanam avg</th><th class="num">min</th><th class="num">max</th><th class="num">Pamba avg</th><th class="num">Busy %</th><th class="num">Spot booking suspended %</th><th class="num">KSRTC pax arrived</th></tr>'+
+  ds.map(d=>"<tr><td>"+d.date+"</td><td>"+d.dow+"</td>"+f(d.n)+f(d.sAvg)+f(d.sMin)+f(d.sMax)+f(d.pAvg)+f(d.busyPct)+f(d.spotPct)+f(d.busPax==null?null:d.busPax.toLocaleString())+"</tr>").join("")}
+
+function dow(){const box=$("#c-dow"),A=I.dowHour.avg,N=I.dowHour.n;box.innerHTML="";const rh=26,L=50,HH=M.t+7*rh+M.b,cw=(W-L-M.r)/24;
+ const svg=el("svg",{viewBox:"0 0 "+W+" "+HH,role:"img","aria-label":"Darshan queue by weekday and hour"});box.appendChild(svg);
+ const max=Math.max(10,...A.flat().filter(v=>v!=null));const order=[1,2,3,4,5,6,0];
+ order.forEach((di,ri)=>{const t=el("text",{x:L-8,y:M.t+ri*rh+rh/2+4,"text-anchor":"end"},svg);t.textContent=I.dowHour.days[di];
+  A[di].forEach((v,h)=>{const c=el("rect",{x:L+h*cw+1,y:M.t+ri*rh+1,width:cw-2,height:rh-2,rx:2,fill:v==null?"var(--nodata)":"var("+ramp7[Math.min(6,Math.floor(v/max*6.999))]+")",opacity:v!=null&&N[di][h]<2?.55:1},svg);
+   c.addEventListener("mousemove",e=>showTip(e,"<b>"+I.dowHour.days[di]+" "+String(h).padStart(2,"0")+":00–"+String((h+1)%24).padStart(2,"0")+":00</b><br>"+(v==null?"No readings":v+" min avg ("+N[di][h]+" readings)")));c.addEventListener("mouseleave",hideTip)})});
+ for(let h=0;h<=24;h+=3){const t=el("text",{x:L+h*cw,y:HH-8,"text-anchor":"middle"},svg);t.textContent=String(h%24).padStart(2,"0")+":00"}
+ $("#dow-legend").innerHTML="0 min "+ramp7.map(v=>'<i style="background:var('+v+')"></i>').join("")+" "+Math.round(max)+" min · faded = only 1 reading"}
+
+function wp(){const mx=Math.max(1,...I.waypoints.map(w=>w.avg||0));
+ $("#t-wp").innerHTML='<tr><th>Waypoint</th><th>Average wait</th><th class="num">Median</th><th class="num">90th pct</th><th class="num">Max</th><th class="num">Busy %</th><th class="num">Slow %</th><th class="num">Held %</th><th class="num">Notice %</th><th class="num">Readings with a wait</th></tr>'+
+  I.waypoints.map(w=>"<tr><td>"+w.place+"</td><td>"+(w.avg==null?'<span class="dim">–</span>':'<span class="bar" style="width:'+Math.max(2,w.avg/mx*120)+'px"></span>'+w.avg+" min")+"</td>"+f(w.median)+f(w.p90)+f(w.max)+f(w.busyPct)+f(w.slowPct)+f(w.stoppedPct)+f(w.closedPct)+f(w.withWait+" / "+w.n)+"</tr>").join("")}
+
+function stateTables(){const T=(title,rows)=>{const mx=Math.max(1,...rows.map(r=>r.avg||0));return '<div><h2 style="font-size:14px">'+title+'</h2><table><tr><th>When</th><th>Avg Sannidhanam wait</th><th class="num">Median</th><th class="num">Readings</th></tr>'+
+  rows.map(r=>"<tr><td>"+esc(r.k)+'</td><td><span class="bar" style="width:'+Math.max(2,r.avg/mx*90)+'px"></span>'+r.avg+" min</td>"+f(r.median)+f(r.n)+"</tr>").join("")+"</table></div>"};
+ $("#g-state").innerHTML=T("Queue movement at Sannidhanam",I.states.movement)+T("Crowd level at Sannidhanam",I.states.crowd)+T("Spot booking",I.states.spot)+T("Weather",I.states.weather)}
+
+function busChart(){const box=$("#c-bus"),S=I.busSeries;box.innerHTML="";if(S.length<3){box.textContent="Not enough hourly bus data yet.";return}
+ const svg=el("svg",{viewBox:"0 0 "+W+" "+H,role:"img","aria-label":"Bus arrivals and darshan queue"});box.appendChild(svg);const ih=H-M.t-M.b,MR=50;
+ const pmax=Math.max(...S.map(s=>s.pax)),wmax=niceMax(Math.max(...S.map(s=>s.wait||0)));const bw=(W-M.l-MR)/S.length;const yp=v=>M.t+ih-(v/pmax)*ih,yw=v=>M.t+ih-(v/wmax)*ih;
+ const step=wmax<=60?15:wmax<=180?30:60;for(let v=0;v<=wmax;v+=step){el("line",{x1:M.l,x2:W-MR,y1:yw(v),y2:yw(v),stroke:"var(--grid)"},svg);const t=el("text",{x:M.l-6,y:yw(v)+4,"text-anchor":"end"},svg);t.textContent=v+(v?"m":"")}
+ const tp=el("text",{x:W-MR+6,y:M.t+8},svg);tp.textContent=pmax.toLocaleString();const t0=el("text",{x:W-MR+6,y:M.t+ih},svg);t0.textContent="0 pax";
+ S.forEach((s,i)=>el("rect",{x:M.l+i*bw+1,y:yp(s.pax),width:Math.max(1,bw-2),height:M.t+ih-yp(s.pax),rx:2,fill:"var(--r1)"},svg));
+ let d="",pen=false;S.forEach((s,i)=>{if(s.wait==null){pen=false;return}d+=(pen?"L":"M")+(M.l+(i+.5)*bw)+","+yw(s.wait);pen=true});el("path",{d,fill:"none",stroke:"var(--r6)","stroke-width":2},svg);
+ let lastDay="",lastX=-99;S.forEach((s,i)=>{const day=s.t.slice(5,10),x=M.l+i*bw;if(day!==lastDay&&x-lastX>55){lastDay=day;lastX=x;const t=el("text",{x,y:H-8},svg);t.textContent=day}});
+ const hit=el("rect",{x:M.l,y:M.t,width:W-M.l-MR,height:ih,fill:"transparent"},svg);hit.addEventListener("mousemove",e=>{const r=svg.getBoundingClientRect();const i=Math.max(0,Math.min(S.length-1,Math.floor(((e.clientX-r.left)*W/r.width-M.l)/bw)));const s=S[i];showTip(e,"<b>"+s.t+" IST</b><br>"+s.pax.toLocaleString()+" passengers arrived<br>Sannidhanam "+(s.wait==null?"no reading":s.wait+" min"))});hit.addEventListener("mouseleave",hideTip);
+ const lg=I.lags.filter(l=>l.r!=null);const best=lg.length?lg.reduce((a,b)=>Math.abs(b.r)>Math.abs(a.r)?b:a):null;
+ $("#bus-note").innerHTML='Bars: bus passengers arrived that hour (right scale). Line: Sannidhanam wait (left scale). '+(best?"Strongest link: <b>"+best.lag+" h later</b> (r = "+best.r+", "+best.n+" hours). "+(Math.abs(best.r)<0.3?"That is weak, so bus arrivals alone don't predict the queue well yet.":(Math.abs(best.r)<0.5?"A moderate":"A fairly strong")+(best.r>0?" link: more arrivals, longer queue later.":" inverse link: busier bus hours have tended to come before shorter queues, likely because both follow the time of day rather than one driving the other.")):"Not enough overlapping hours yet.");
+ const lb=$("#c-lag");lb.innerHTML="";const HL=140,s2=el("svg",{viewBox:"0 0 "+W+" "+HL,role:"img","aria-label":"Correlation by lag"});lb.appendChild(s2);const cw=(W-M.l-M.r)/I.lags.length,mid=M.t+(HL-M.t-M.b)/2,sc=(HL-M.t-M.b)/2;
+ el("line",{x1:M.l,x2:W-M.r,y1:mid,y2:mid,stroke:"var(--line)"},s2);const tt=el("text",{x:M.l-6,y:M.t+4,"text-anchor":"end"},s2);tt.textContent="+1";const tb=el("text",{x:M.l-6,y:HL-M.b+4,"text-anchor":"end"},s2);tb.textContent="−1";
+ I.lags.forEach((l,i)=>{const x=M.l+i*cw;if(l.r!=null)el("rect",{x:x+cw*.2,y:l.r>=0?mid-l.r*sc:mid,width:cw*.6,height:Math.abs(l.r)*sc,rx:2,fill:best&&l.lag===best.lag?"var(--r5)":"var(--r2)"},s2);const t=el("text",{x:x+cw/2,y:HL-8,"text-anchor":"middle"},s2);t.textContent=l.lag+" h"+(l.r==null?"":" · "+l.r);
+  const h=el("rect",{x,y:M.t,width:cw,height:HL-M.t-M.b,fill:"transparent"},s2);h.addEventListener("mousemove",e=>showTip(e,"<b>Wait "+l.lag+" h after arrivals</b><br>r = "+(l.r??"n/a")+" over "+l.n+" hours"));h.addEventListener("mouseleave",hideTip)})}
+
+const RAW={sort:0,dir:-1,page:0,size:100,rows:[]};
+function rawFilter(){const d=$("#raw-date").value,q=$("#raw-q").value.trim().toLowerCase();RAW.rows=I.raw.filter(r=>(!d||r[0].startsWith(d))&&(!q||r.some(v=>v!=null&&String(v).toLowerCase().includes(q))));
+ const k=RAW.sort,dir=RAW.dir;RAW.rows.sort((a,b)=>{const x=a[k],y=b[k];if(x==null&&y==null)return 0;if(x==null)return 1;if(y==null)return -1;return(typeof x==="number"&&typeof y==="number"?x-y:String(x).localeCompare(String(y)))*dir});rawDraw()}
+function rawDraw(){const pages=Math.max(1,Math.ceil(RAW.rows.length/RAW.size));RAW.page=Math.min(RAW.page,pages-1);const s=RAW.page*RAW.size,rs=RAW.rows.slice(s,s+RAW.size);
+ $("#t-raw").innerHTML="<thead><tr>"+I.rawCols.map((c,i)=>'<th data-i="'+i+'"'+(i>0&&i<=9||i===13||i===14?' class="num"':"")+">"+esc(c)+(RAW.sort===i?(RAW.dir>0?" ▲":" ▼"):"")+"</th>").join("")+"</tr></thead><tbody>"+
+  rs.map(r=>"<tr>"+r.map((v,i)=>v==null?'<td class="dim'+(i>0&&i<=9?' num':'')+'">–</td>':(typeof v==="number"?'<td class="num">'+v+"</td>":"<td>"+esc(v)+"</td>")).join("")+"</tr>").join("")+"</tbody>";
+ $("#raw-count").textContent=RAW.rows.length+" of "+I.raw.length+" readings";$("#raw-page").textContent="Page "+(RAW.page+1)+" of "+pages;$("#raw-prev").disabled=RAW.page===0;$("#raw-next").disabled=RAW.page>=pages-1;
+ document.querySelectorAll("#t-raw th").forEach(th=>th.onclick=()=>{const i=+th.dataset.i;RAW.dir=RAW.sort===i?-RAW.dir:(i===0?-1:1);RAW.sort=i;RAW.page=0;rawFilter()})}
+function rawInit(){const dates=[...new Set(I.raw.map(r=>r[0].slice(0,10)))].sort().reverse();$("#raw-date").innerHTML='<option value="">All dates</option>'+dates.map(d=>"<option>"+d+"</option>").join("");
+ $("#raw-date").onchange=$("#raw-q").oninput=()=>{RAW.page=0;rawFilter()};$("#raw-prev").onclick=()=>{RAW.page--;rawDraw()};$("#raw-next").onclick=()=>{RAW.page++;rawDraw()};
+ $("#raw-csv").onclick=()=>{const q=v=>v==null?"":/[",\n]/.test(String(v))?'"'+String(v).replace(/"/g,'""')+'"':String(v);const csv=[I.rawCols,...RAW.rows].map(r=>r.map(q).join(",")).join("\n");
+  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["\ufeff"+csv],{type:"text/csv"}));a.download="sabarimala-readings"+($("#raw-date").value?"-"+$("#raw-date").value:"")+".csv";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};rawFilter()}
+function weekTable(){const days=[["mon","Mon"],["tue","Tue"],["wed","Wed"],["thu","Thu"],["fri","Fri"],["sat","Sat"],["sun","Sun"]];const nDays={};I.daily.forEach(d=>nDays[d.dow]=(nDays[d.dow]||0)+1);
+ const rows=days.map(([k,lab])=>{const m=D.models[k];if(!m.used)return{lab,m:null};const s=(m.profile.Sannidhanam||[]).filter(v=>v!=null);const a=s.length?s.reduce((x,y)=>x+y,0)/s.length:null;
+  const open=(m.profile.Sannidhanam||[]).map((v,i)=>({v,i})).filter(x=>x.v!=null&&!D.closed.some(([p,q])=>x.i*D.slot>=p&&x.i*D.slot<q));const lo=open.length?open.reduce((p,q)=>q.v<p.v?q:p):null,hi=open.length?open.reduce((p,q)=>q.v>p.v?q:p):null;
+  const b=[...m.plans].sort((p,q)=>p.total-q.total)[0];return{k,lab,m,a,lo,hi,b}});const mx=Math.max(1,...rows.map(r=>r.a||0));
+ $("#t-wk").innerHTML='<tr><th>Day</th><th class="num">Days of data</th><th class="num">Readings</th><th>Avg darshan queue</th><th>Shortest (open hours)</th><th>Longest</th><th>Best time to leave Pamba</th><th class="num">Total to darshan</th></tr>'+
+  rows.map(r=>!r.m?"<tr><td>"+r.lab+'</td><td class="num dim">0</td><td colspan="6" class="dim">No readings yet</td></tr>':'<tr><td><a href="#plan" data-go="'+r.k+'">'+r.lab+'</a></td>'+f(nDays[r.lab]||0)+f(r.m.used)+'<td><span class="bar" style="width:'+Math.max(2,r.a/mx*110)+'px"></span>'+Math.round(r.a)+" min</td><td>"+(r.lo?hm(r.lo.i*D.slot)+" · "+Math.round(r.lo.v)+" min":"–")+"</td><td>"+(r.hi?hm(r.hi.i*D.slot)+" · "+Math.round(r.hi.v)+" min":"–")+'</td><td class="best">'+hm(r.b.start)+"</td>"+f(hrs(r.b.total))+"</tr>").join("");
+ document.querySelectorAll("#t-wk a[data-go]").forEach(a=>a.onclick=()=>render(a.dataset.go))}
+weekTable();daily();dow();wp();stateTables();busChart();rawInit();
 </script></body></html>`;
 
 if (process.argv[1]?.endsWith("report.ts")) console.log("wrote", await buildReport());

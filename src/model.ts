@@ -7,7 +7,8 @@ export const ROUTE = ["Pamba", "Ganapathi Temple", "Neelimala", "Appachimedu", "
 export const NADA_CLOSED: [number, number][] = [[23 * 60, 24 * 60], [0, 3 * 60], [13 * 60, 15 * 60]];
 export const SLOT = 30;
 export const SLOTS = (24 * 60) / SLOT;
-export type Days = "all" | "weekday" | "weekend";
+export const DOW_KEYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"] as const;
+export type Days = "all" | "weekday" | "weekend" | (typeof DOW_KEYS)[number];
 
 export type RouteLine = {
   ok: boolean; fetchedAt: string;
@@ -49,6 +50,8 @@ export function buildModel(lines: RouteLine[], days: Days = "all", trek = 180): 
     const dow = new Date(`${ist.slice(0, 10)}T00:00:00Z`).getUTCDay();
     const weekend = dow === 0 || dow === 6;
     if ((days === "weekend" && !weekend) || (days === "weekday" && weekend)) continue;
+    const di = (DOW_KEYS as readonly string[]).indexOf(days);
+    if (di >= 0 && dow !== di) continue;
     used++;
     const slot = Math.floor((Number(ist.slice(11, 13)) * 60 + Number(ist.slice(14, 16))) / SLOT);
     for (const p of l.summary!.points) {

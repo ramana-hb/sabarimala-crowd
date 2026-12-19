@@ -1,6 +1,6 @@
 // Trip planner (text). For each start time at Pamba: when you reach Sannidhanam, the darshan
 // queue then, and total time. Model details in src/model.ts and README.
-//   npm run plan [-- --days weekend|weekday] [-- --trek 210]
+//   npm run plan [-- --days weekend|weekday|mon..sun] [-- --trek 210]
 import { readFile } from "node:fs/promises";
 import { buildModel, hhmm, isClosed, SLOT, SLOTS, type Days } from "./model.ts";
 
