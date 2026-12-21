@@ -63,13 +63,15 @@ h3.sec{font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--
 .bar{display:inline-block;height:8px;border-radius:2px;background:var(--s1);vertical-align:middle;margin-right:6px}
 .controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}.controls select,.controls input,.controls button,.controls a{font:inherit;padding:5px 10px;border-radius:6px;border:1px solid var(--line);background:var(--surface);color:var(--text);text-decoration:none}
 .controls button{cursor:pointer}#t-raw th{cursor:pointer;white-space:nowrap;position:sticky;top:0;background:var(--surface)}#t-raw td{white-space:nowrap}#t-raw{font-size:12.5px}.rawwrap{max-height:70vh;overflow:auto;border:1px solid var(--grid);border-radius:6px}
+#t-xday td:first-child,#t-daily td:first-child,#t-xday th,#t-daily th{white-space:nowrap}
+.chip{display:inline-block;padding:2px 8px;margin:2px 4px 2px 0;border-radius:10px;background:var(--s1soft);font-size:12px;white-space:nowrap}.chip b{margin-right:4px}.chip.top{background:var(--r4);color:#fff}
 .grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px}
 </style></head><body><main>
 <h1>Sabarimala crowd analysis</h1>
 <p class="sub" id="meta"></p>
 <div class="filters" role="group" aria-label="Days"><span style="color:var(--text2)">Days:</span>
 <button data-d="all" aria-pressed="true">All</button><button data-d="weekday" aria-pressed="false">Weekdays</button><button data-d="weekend" aria-pressed="false">Weekends</button><span style="width:8px"></span><button data-d="mon" aria-pressed="false">Mon</button><button data-d="tue" aria-pressed="false">Tue</button><button data-d="wed" aria-pressed="false">Wed</button><button data-d="thu" aria-pressed="false">Thu</button><button data-d="fri" aria-pressed="false">Fri</button><button data-d="sat" aria-pressed="false">Sat</button><button data-d="sun" aria-pressed="false">Sun</button></div>
-<nav class="toc"><a href="#plan">Trip plan</a><a href="#s-daily">Day by day</a><a href="#s-wk">Day of week</a><a href="#s-dow">Weekday × hour</a><a href="#s-wp">Waypoints</a><a href="#s-state">What goes with long waits</a><a href="#s-bus">Bus arrivals</a><a href="#s-raw">Raw data</a></nav>
+<nav class="toc"><a href="#plan">Trip plan</a><a href="#s-x">Checkpoint explorer</a><a href="#s-daily">Day by day</a><a href="#s-wk">Day of week</a><a href="#s-dow">Weekday × hour</a><a href="#s-wp">Waypoints</a><a href="#s-state">What goes with long waits</a><a href="#s-bus">Bus arrivals</a><a href="#s-raw">Raw data</a></nav>
 <span id="plan"></span>
 
 <div class="tiles" style="margin-top:16px" id="tiles"></div>
@@ -79,13 +81,22 @@ h3.sec{font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--
 <div class="card"><h2>Total time to darshan, by when you leave Pamba</h2><p class="sub">Queues along the route + <span id="trek"></span> walking + darshan queue, including waiting for the temple to reopen. Darker bars are the 5 best start times.</p><div id="c-total"></div>
 <details style="margin-top:8px"><summary>Table view</summary><table id="t-plans"></table></details></div>
 
+<div class="card" id="s-x"><h2>Checkpoint explorer</h2><p class="sub">Pick a checkpoint to see its whole history, its typical day, and each day's best times. Covers every reading (the day buttons at the top don't apply here).</p>
+<div class="controls"><label>Checkpoint <select id="x-place"></select></label><span style="width:8px"></span><span style="color:var(--text2)">Trend by:</span><span class="filters" id="x-gran" style="margin:0"><button data-g="raw">Every reading</button><button data-g="3600">Hourly</button><button data-g="43200">12 hours</button><button data-g="86400">Daily</button></span></div>
+<h2 style="font-size:14px;margin-top:12px">Over the full period</h2><p class="sub" id="x-trend-sub"></p><div id="c-xtrend"></div>
+<div class="legend"><i style="background:var(--s1);height:3px"></i> average <i style="background:var(--r6);height:2px;margin-left:12px"></i> 90th percentile <i style="background:var(--s1soft);margin-left:12px"></i> min–max</div>
+<h2 style="font-size:14px;margin-top:20px">By time of day, all days combined</h2><p class="sub" id="x-prof-sub"></p><div id="c-xprof"></div>
+<div class="legend"><i style="background:var(--s1);height:3px"></i> average <i style="background:var(--r6);height:2px;margin-left:12px"></i> 90th percentile <span id="x-closed-legend"><i style="background:var(--closed);margin-left:12px"></i> temple closed</span></div>
+<p class="note" id="x-best-all"></p>
+<h2 style="font-size:14px;margin-top:20px">Each day: average, p90 and best times in order</h2><p class="sub" id="x-day-sub"></p><div class="scroll"><table id="t-xday"></table></div></div>
+
 <div class="card"><h2>Wait at every waypoint by time of day</h2><p class="sub">Average minutes, Pamba (top) to Sannidhanam (bottom). Blank cells have no readings yet.</p><div id="c-heat"></div><div class="legend" id="heat-legend"></div></div>
 
 <div class="card"><h2>Last 3 days at Sannidhanam</h2><p class="sub">Every reading, so you can see today against the typical day.</p><div id="c-recent"></div></div>
 
 <div class="card"><h2>Latest reading</h2><table id="t-latest"></table></div>
 <h3 class="sec">More analysis</h3>
-<div class="card" id="s-daily"><h2>Day by day at Sannidhanam</h2><p class="sub">Average darshan queue per day (bar) with the shortest and longest reading (whisker). Dates are IST.</p><div id="c-daily"></div>
+<div class="card" id="s-daily"><h2>Day by day at Sannidhanam</h2><p class="sub">Average darshan queue per day (bar), 90th percentile (circle: 9 in 10 readings that day were at or below it) and the shortest and longest reading (whisker). Dates are IST.</p><div id="c-daily"></div>
 <div class="scroll"><table id="t-daily" style="margin-top:8px"></table></div></div>
 
 <div class="card" id="s-wk"><h2>Each day of the week</h2><p class="sub">Typical Sannidhanam queue and the best time to leave Pamba, worked out separately for each weekday. Use the day buttons at the top to see that day's full plan. Each weekday rests only on the number of days shown in "Days of data", so until that reaches several, treat differences between days as early signs.</p><div class="scroll"><table id="t-wk"></table></div></div>
@@ -183,12 +194,13 @@ function daily(){const box=$("#c-daily"),ds=I.daily;box.innerHTML="";if(!ds.leng
  const g=el("g",{},svg);const step=ymax<=60?15:ymax<=180?30:60;for(let v=0;v<=ymax;v+=step){el("line",{x1:M.l,x2:W-M.r,y1:y(v),y2:y(v),stroke:"var(--grid)"},g);const t=el("text",{x:M.l-6,y:y(v)+4,"text-anchor":"end"},g);t.textContent=v+(v?"m":"")}
  const bw=Math.min(60,(W-M.l-M.r)/ds.length);ds.forEach((d,i)=>{const cx=M.l+(i+.5)*(W-M.l-M.r)/ds.length;
   if(d.sAvg!=null){el("rect",{x:cx-bw*.35,y:y(d.sAvg),width:bw*.7,height:M.t+ih-y(d.sAvg),rx:3,fill:"var(--r2)"},svg);el("line",{x1:cx,x2:cx,y1:y(d.sMin),y2:y(d.sMax),stroke:"var(--r6)","stroke-width":1.5},svg);
-   for(const v of[d.sMin,d.sMax])el("line",{x1:cx-6,x2:cx+6,y1:y(v),y2:y(v),stroke:"var(--r6)","stroke-width":1.5},svg)}
+   for(const v of[d.sMin,d.sMax])el("line",{x1:cx-6,x2:cx+6,y1:y(v),y2:y(v),stroke:"var(--r6)","stroke-width":1.5},svg);
+   if(d.sP90!=null)el("circle",{cx,cy:y(d.sP90),r:4.5,fill:"var(--surface)",stroke:"var(--r6)","stroke-width":2},svg)}
   const t=el("text",{x:cx,y:H-8,"text-anchor":"middle"},svg);t.textContent=d.date.slice(5)+" "+d.dow;
   const hit=el("rect",{x:cx-(W-M.l-M.r)/ds.length/2,y:M.t,width:(W-M.l-M.r)/ds.length,height:ih,fill:"transparent"},svg);
-  hit.addEventListener("mousemove",e=>showTip(e,"<b>"+d.date+" ("+d.dow+")</b><br>Avg "+d.sAvg+" min, range "+d.sMin+"–"+d.sMax+"<br>"+d.n+" readings"));hit.addEventListener("mouseleave",hideTip)});
- $("#t-daily").innerHTML='<tr><th>Date</th><th>Day</th><th class="num">Readings</th><th class="num">Sannidhanam avg</th><th class="num">min</th><th class="num">max</th><th class="num">Pamba avg</th><th class="num">Busy %</th><th class="num">Spot booking suspended %</th><th class="num">KSRTC pax arrived</th></tr>'+
-  ds.map(d=>"<tr><td>"+d.date+"</td><td>"+d.dow+"</td>"+f(d.n)+f(d.sAvg)+f(d.sMin)+f(d.sMax)+f(d.pAvg)+f(d.busyPct)+f(d.spotPct)+f(d.busPax==null?null:d.busPax.toLocaleString())+"</tr>").join("")}
+  hit.addEventListener("mousemove",e=>showTip(e,"<b>"+d.date+" ("+d.dow+")</b><br>Avg "+d.sAvg+" min · median "+d.sMed+" · p90 "+d.sP90+"<br>Range "+d.sMin+"–"+d.sMax+"<br>"+d.n+" readings"));hit.addEventListener("mouseleave",hideTip)});
+ $("#t-daily").innerHTML='<tr><th>Date</th><th>Day</th><th class="num">Readings</th><th class="num">Sannidhanam avg</th><th class="num">median</th><th class="num">p90</th><th class="num">min</th><th class="num">max</th><th class="num">Pamba avg</th><th class="num">Busy %</th><th class="num">Spot booking suspended %</th><th class="num">KSRTC pax arrived</th></tr>'+
+  ds.map(d=>"<tr><td>"+d.date+"</td><td>"+d.dow+"</td>"+f(d.n)+f(d.sAvg)+f(d.sMed)+f(d.sP90)+f(d.sMin)+f(d.sMax)+f(d.pAvg)+f(d.busyPct)+f(d.spotPct)+f(d.busPax==null?null:d.busPax.toLocaleString())+"</tr>").join("")}
 
 function dow(){const box=$("#c-dow"),A=I.dowHour.avg,N=I.dowHour.n;box.innerHTML="";const rh=26,L=50,HH=M.t+7*rh+M.b,cw=(W-L-M.r)/24;
  const svg=el("svg",{viewBox:"0 0 "+W+" "+HH,role:"img","aria-label":"Darshan queue by weekday and hour"});box.appendChild(svg);
@@ -242,6 +254,63 @@ function weekTable(){const days=[["mon","Mon"],["tue","Tue"],["wed","Wed"],["thu
  $("#t-wk").innerHTML='<tr><th>Day</th><th class="num">Days of data</th><th class="num">Readings</th><th>Avg darshan queue</th><th>Shortest (open hours)</th><th>Longest</th><th>Best time to leave Pamba</th><th class="num">Total to darshan</th></tr>'+
   rows.map(r=>!r.m?"<tr><td>"+r.lab+'</td><td class="num dim">0</td><td colspan="6" class="dim">No readings yet</td></tr>':'<tr><td><a href="#plan" data-go="'+r.k+'">'+r.lab+'</a></td>'+f(nDays[r.lab]||0)+f(r.m.used)+'<td><span class="bar" style="width:'+Math.max(2,r.a/mx*110)+'px"></span>'+Math.round(r.a)+" min</td><td>"+(r.lo?hm(r.lo.i*D.slot)+" · "+Math.round(r.lo.v)+" min":"–")+"</td><td>"+(r.hi?hm(r.hi.i*D.slot)+" · "+Math.round(r.hi.v)+" min":"–")+'</td><td class="best">'+hm(r.b.start)+"</td>"+f(hrs(r.b.total))+"</tr>").join("");
  document.querySelectorAll("#t-wk a[data-go]").forEach(a=>a.onclick=()=>render(a.dataset.go))}
+const X={p:I.places.indexOf("Sannidhanam"),g:"3600"};
+const q90=a=>{if(!a.length)return null;const s=[...a].sort((x,y)=>x-y),i=(s.length-1)*.9,lo=Math.floor(i),hi=Math.ceil(i);return s[lo]+(s[hi]-s[lo])*(i-lo)};
+const qMed=a=>{if(!a.length)return null;const s=[...a].sort((x,y)=>x-y),i=(s.length-1)*.5,lo=Math.floor(i),hi=Math.ceil(i);return s[lo]+(s[hi]-s[lo])*(i-lo)};
+const mean=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:null, rnd=v=>v==null?null:Math.round(v);
+const istMs=s=>Date.parse(s.replace(" ","T")+":00Z"), DWN=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
+const isClosedSlot=i=>D.closed.some(([a,b])=>i*D.slot>=a&&i*D.slot<b);
+function xSeries(){const c=X.p+1;return I.raw.filter(r=>r[c]!=null).map(r=>({t:istMs(r[0]),s:r[0],v:r[c]})).sort((a,b)=>a.t-b.t)}
+function xLabel(t,g){const d=new Date(t),iso=d.toISOString(),day=iso.slice(0,10),h=d.getUTCHours();
+ if(g==="raw")return iso.slice(0,16).replace("T"," ");if(g==="3600")return day+" "+String(h).padStart(2,"0")+":00–"+String((h+1)%24).padStart(2,"0")+":00";
+ if(g==="43200")return day+(h<12?" 00:00–12:00":" 12:00–24:00");return day+" ("+DWN[d.getUTCDay()]+")"}
+function xTrend(S){const box=$("#c-xtrend");box.innerHTML="";if(!S.length){box.textContent="No wait readings for this checkpoint.";return}
+ const g=X.g;let P;if(g==="raw")P=S.map(s=>({t:s.t,avg:s.v,n:1,label:s.s}));
+ else{const gm=+g*1000,m=new Map();for(const s of S){const k=Math.floor(s.t/gm)*gm;(m.get(k)||m.set(k,[]).get(k)).push(s.v)}
+  P=[...m].sort((a,b)=>a[0]-b[0]).map(([k,a])=>({t:k+gm/2,k,avg:mean(a),p90:q90(a),min:Math.min(...a),max:Math.max(...a),n:a.length,label:xLabel(k,g)}))}
+ const svg=el("svg",{viewBox:"0 0 "+W+" "+H,role:"img","aria-label":"Wait over the full period"});box.appendChild(svg);const ih=H-M.t-M.b;
+ const t0=Math.min(...P.map(p=>p.t)),t1=Math.max(t0+3600e3,...P.map(p=>p.t));const x=t=>M.l+(t-t0)/(t1-t0)*(W-M.l-M.r);
+ const ymax=niceMax(Math.max(...P.map(p=>p.max??p.avg)));const y=v=>M.t+ih-(v/ymax)*ih;const step=ymax<=60?15:ymax<=180?30:60;
+ for(let v=0;v<=ymax;v+=step){el("line",{x1:M.l,x2:W-M.r,y1:y(v),y2:y(v),stroke:"var(--grid)"},svg);const tt=el("text",{x:M.l-6,y:y(v)+4,"text-anchor":"end"},svg);tt.textContent=v+(v?"m":"")}
+ let lx=-99;for(let t=Math.ceil(t0/86400e3)*86400e3;t<=t1;t+=86400e3){const xx=x(t);el("line",{x1:xx,x2:xx,y1:M.t,y2:M.t+ih,stroke:"var(--grid)","stroke-dasharray":"2 3"},svg);if(xx-lx>46){lx=xx;const tt=el("text",{x:xx,y:H-8,"text-anchor":"middle"},svg);tt.textContent=new Date(t).toISOString().slice(5,10)+" "+DWN[new Date(t).getUTCDay()]}}
+ const gapMs=g==="raw"?3*3600e3:2.5*(+g)*1000,segs=[];let cur=[];P.forEach((p,i)=>{if(i&&p.t-P[i-1].t>gapMs){segs.push(cur);cur=[]}cur.push(p)});segs.push(cur);
+ const line=(seg,key)=>seg.map((p,i)=>(i?"L":"M")+x(p.t)+","+y(p[key])).join("");
+ if(g!=="raw")segs.forEach(seg=>{if(seg.length<2)return;const d=seg.map((p,i)=>(i?"L":"M")+x(p.t)+","+y(p.max)).join("")+[...seg].reverse().map(p=>"L"+x(p.t)+","+y(p.min)).join("")+"Z";el("path",{d,fill:"var(--s1soft)",opacity:.6},svg)});
+ segs.forEach(seg=>{if(g!=="raw")el("path",{d:line(seg,"p90"),fill:"none",stroke:"var(--r6)","stroke-width":1.5,"stroke-dasharray":"5 3"},svg);el("path",{d:line(seg,"avg"),fill:"none",stroke:"var(--s1)","stroke-width":g==="raw"?1.5:2.2,"stroke-linejoin":"round"},svg)});
+ if(P.length<80)P.forEach(p=>{el("circle",{cx:x(p.t),cy:y(p.avg),r:3.5,fill:"var(--s1)"},svg)});
+ const dot=el("circle",{r:5,fill:"var(--s1)",stroke:"var(--surface)","stroke-width":2,visibility:"hidden"},svg);const hit=el("rect",{x:M.l,y:M.t,width:W-M.l-M.r,height:ih,fill:"transparent"},svg);
+ hit.addEventListener("mousemove",e=>{const r=svg.getBoundingClientRect(),mx=(e.clientX-r.left)*W/r.width;let b=P[0],bd=1e9;for(const p of P){const dd=Math.abs(x(p.t)-mx);if(dd<bd){bd=dd;b=p}}
+  dot.setAttribute("cx",x(b.t));dot.setAttribute("cy",y(b.avg));dot.setAttribute("visibility","visible");
+  showTip(e,"<b>"+b.label+" IST</b><br>"+(g==="raw"?b.avg+" min":"Avg "+rnd(b.avg)+" min · p90 "+rnd(b.p90)+"<br>Range "+b.min+"–"+b.max+" min · "+b.n+" readings"))});
+ hit.addEventListener("mouseleave",()=>{hideTip();dot.setAttribute("visibility","hidden")});
+ const all=S.map(s=>s.v);$("#x-trend-sub").textContent=I.places[X.p]+": "+S.length+" readings from "+S[0].s+" to "+S[S.length-1].s+" IST. Overall average "+rnd(mean(all))+" min, p90 "+rnd(q90(all))+" min. "+(g==="raw"?"Each point is one reading.":"Each point is one "+({"3600":"hour","43200":"12-hour block (00–12, 12–24 IST)","86400":"day"})[g]+"; the shaded band spans its shortest to longest reading.")}
+function xProfile(S){const box=$("#c-xprof");box.innerHTML="";const isS=I.places[X.p]==="Sannidhanam";$("#x-closed-legend").style.display=isS?"":"none";
+ const B=Array.from({length:48},()=>[]);S.forEach(s=>B[Math.floor((new Date(s.t).getUTCHours()*60+new Date(s.t).getUTCMinutes())/D.slot)].push(s.v));
+ const A=B.map(a=>a.length?mean(a):null),Q=B.map(a=>a.length?q90(a):null);
+ const svg=el("svg",{viewBox:"0 0 "+W+" "+H,role:"img","aria-label":"Wait by time of day"});box.appendChild(svg);if(isS)closedBands(svg);
+ const ymax=niceMax(Math.max(0,...Q.filter(v=>v!=null)));axes(svg,ymax,xOf);const ih=H-M.t-M.b,y=v=>M.t+ih-(v/ymax)*ih;
+ const path=arr=>{let d="",pen=false;arr.forEach((v,i)=>{if(v==null){pen=false;return}d+=(pen?"L":"M")+xOf(i*D.slot+D.slot/2)+","+y(v);pen=true});return d};
+ el("path",{d:path(Q),fill:"none",stroke:"var(--r6)","stroke-width":1.5,"stroke-dasharray":"5 3"},svg);el("path",{d:path(A),fill:"none",stroke:"var(--s1)","stroke-width":2.2,"stroke-linejoin":"round"},svg);
+ const cross=el("line",{y1:M.t,y2:H-M.b,stroke:"var(--line)",visibility:"hidden"},svg);const hit=el("rect",{x:M.l,y:M.t,width:W-M.l-M.r,height:ih,fill:"transparent"},svg);
+ hit.addEventListener("mousemove",e=>{const r=svg.getBoundingClientRect(),mx=(e.clientX-r.left)*W/r.width,i=Math.max(0,Math.min(47,Math.floor((mx-M.l)/(W-M.l-M.r)*48))),xx=xOf(i*D.slot+D.slot/2);
+  cross.setAttribute("x1",xx);cross.setAttribute("x2",xx);cross.setAttribute("visibility","visible");
+  showTip(e,"<b>"+hm(i*D.slot)+"–"+hm(i*D.slot+D.slot)+"</b>"+(isS&&isClosedSlot(i)?" (temple closed)":"")+"<br>"+(A[i]==null?"No readings":"Avg "+rnd(A[i])+" min · p90 "+rnd(Q[i])+" min<br>"+B[i].length+" readings"))});
+ hit.addEventListener("mouseleave",()=>{hideTip();cross.setAttribute("visibility","hidden")});
+ $("#x-prof-sub").textContent="Average and 90th-percentile wait at "+I.places[X.p]+" for each half hour (IST), over every day in the data.";
+ const rank=A.map((v,i)=>({v,i,n:B[i].length})).filter(o=>o.v!=null&&!(isS&&isClosedSlot(o.i))).sort((a,b)=>a.v-b.v||a.i-b.i);
+ $("#x-best-all").innerHTML="<b>Best times overall"+(isS?" to join the darshan queue":"")+", in order:</b> "+rank.slice(0,8).map((o,k)=>'<span class="chip'+(k<3?" top":"")+'"><b>#'+(k+1)+"</b>"+hm(o.i*D.slot)+" · "+rnd(o.v)+" min</span>").join("")}
+function xDays(S){const isS=I.places[X.p]==="Sannidhanam";const m=new Map();S.forEach(s=>{const d=s.s.slice(0,10);(m.get(d)||m.set(d,[]).get(d)).push(s)});
+ const rows=[...m].sort((a,b)=>b[0].localeCompare(a[0])).map(([d,ss])=>{const v=ss.map(s=>s.v);const sl=new Map();ss.forEach(s=>{const i=Math.floor((+s.s.slice(11,13)*60+ +s.s.slice(14,16))/D.slot);(sl.get(i)||sl.set(i,[]).get(i)).push(s.v)});
+  const rank=[...sl].map(([i,a])=>({i,v:mean(a)})).filter(o=>!(isS&&isClosedSlot(o.i))).sort((a,b)=>a.v-b.v||a.i-b.i);
+  return{d,dow:DWN[new Date(d+"T00:00:00Z").getUTCDay()],n:v.length,avg:rnd(mean(v)),med:rnd(qMed(v)),p90:rnd(q90(v)),min:Math.min(...v),max:Math.max(...v),rank}});
+ const chip=(o,k)=>'<span class="chip'+(k<3?" top":"")+'"><b>#'+(k+1)+"</b>"+hm(o.i*D.slot)+" · "+rnd(o.v)+" min</span>";
+ $("#t-xday").innerHTML='<tr><th>Date</th><th>Day</th><th class="num">Readings</th><th class="num">Avg</th><th class="num">Median</th><th class="num">p90</th><th class="num">Min</th><th class="num">Max</th><th>Best times that day, in order (half-hour start · avg wait)</th></tr>'+
+  rows.map(r=>"<tr><td>"+r.d+"</td><td>"+r.dow+"</td>"+f(r.n)+f(r.avg)+f(r.med)+f(r.p90)+f(r.min)+f(r.max)+'<td style="white-space:normal;min-width:420px">'+r.rank.slice(0,5).map(chip).join("")+
+  (r.rank.length>5?'<details style="display:inline"><summary style="display:inline">+'+(r.rank.length-5)+" more</summary>"+r.rank.slice(5).map((o,k)=>chip(o,k+5)).join("")+"</details>":"")+"</td></tr>").join("");
+ $("#x-day-sub").textContent="Newest day first. Best times rank that day's half-hour slots from shortest to longest average wait"+(isS?", leaving out the hours the temple is assumed closed. For Sannidhanam this is the best time to join the darshan queue.":".")+" Days with few readings (the first and the current day) cover only part of the day."}
+function xRender(){document.querySelectorAll("#x-gran button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.g===X.g));const S=xSeries();xTrend(S);xProfile(S);xDays(S)}
+$("#x-place").innerHTML=I.places.map((p,i)=>"<option value="+i+(i===X.p?" selected":"")+">"+p+"</option>").join("");$("#x-place").onchange=e=>{X.p=+e.target.value;xRender()};
+document.querySelectorAll("#x-gran button").forEach(b=>b.onclick=()=>{X.g=b.dataset.g;xRender()});xRender();
 weekTable();daily();dow();wp();stateTables();busChart();rawInit();
 </script></body></html>`;
 

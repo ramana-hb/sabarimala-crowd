@@ -66,7 +66,7 @@ export function buildInsights(rawLines: RouteLine[], readings: Reading[]) {
     const busy = rs.filter((r) => ["busy", "crowded"].includes(r.pts.Sannidhanam?.crowdLevel ?? "")).length;
     const spot = rs.filter((r) => Object.values(r.pts).some((x) => /spot booking/i.test(x.queueStatus ?? ""))).length;
     const pax = busDay.get(date) ?? 0;
-    return { date, dow: DOW[dowOf(date)], n: rs.length, sAvg: r1(avg(s)), sMin: s.length ? Math.min(...s) : null, sMax: s.length ? Math.max(...s) : null,
+    return { date, dow: DOW[dowOf(date)], n: rs.length, sAvg: r1(avg(s)), sMed: r1(quant(s, 0.5)), sP90: r1(quant(s, 0.9)), sMin: s.length ? Math.min(...s) : null, sMax: s.length ? Math.max(...s) : null,
       pAvg: r1(avg(p)), busyPct: pct(busy, rs.length), spotPct: pct(spot, rs.length), busPax: pax || null };
   });
 
@@ -125,5 +125,5 @@ export function buildInsights(rawLines: RouteLine[], readings: Reading[]) {
       wx?.condition ?? null, wx?.tempC ?? null, r.l.summary!.ksrtcBus?.lastHour?.passengersArrived ?? null, p?.crowdLevel ?? null, p?.queueFlow ?? null];
   });
 
-  return { daily, dowHour, waypoints, states, lags, busSeries, rawCols, raw };
+  return { places: PLACES, daily, dowHour, waypoints, states, lags, busSeries, rawCols, raw };
 }
