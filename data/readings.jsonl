@@ -782,3 +782,4 @@
 {"fetchedAt":"2026-12-22T20:15:18.662Z","fetchedAtIST":"2026-12-23 01:45","siteUpdated":"1:28 AM","crowdLevel":"Normal","waits":{"Pampa":40,"Sannidhanam":60},"queueFlow":"Slow-Moving Monitoring","ok":true}
 {"fetchedAt":"2026-12-22T20:30:22.708Z","fetchedAtIST":"2026-12-23 02:00","siteUpdated":"1:49 AM","crowdLevel":"Normal","waits":{"Pampa":40,"Sannidhanam":60},"queueFlow":"Slow-Moving Monitoring","ok":true}
 {"fetchedAt":"2026-12-22T20:45:27.391Z","fetchedAtIST":"2026-12-23 02:15","siteUpdated":"1:49 AM","crowdLevel":"Normal","waits":{"Pampa":40,"Sannidhanam":60},"queueFlow":"Slow-Moving Monitoring","ok":true}
+{"fetchedAt":"2026-12-22T21:00:50.384Z","ok":false,"error":"Error: HTTP 403"}
