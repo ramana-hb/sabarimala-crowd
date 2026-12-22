@@ -71,7 +71,7 @@ h3.sec{font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--
 <p class="sub" id="meta"></p>
 <div class="filters" role="group" aria-label="Days"><span style="color:var(--text2)">Days:</span>
 <button data-d="all" aria-pressed="true">All</button><button data-d="weekday" aria-pressed="false">Weekdays</button><button data-d="weekend" aria-pressed="false">Weekends</button><span style="width:8px"></span><button data-d="mon" aria-pressed="false">Mon</button><button data-d="tue" aria-pressed="false">Tue</button><button data-d="wed" aria-pressed="false">Wed</button><button data-d="thu" aria-pressed="false">Thu</button><button data-d="fri" aria-pressed="false">Fri</button><button data-d="sat" aria-pressed="false">Sat</button><button data-d="sun" aria-pressed="false">Sun</button></div>
-<nav class="toc"><a href="#plan">Trip plan</a><a href="#s-x">Checkpoint explorer</a><a href="#s-daily">Day by day</a><a href="#s-wk">Day of week</a><a href="#s-dow">Weekday × hour</a><a href="#s-wp">Waypoints</a><a href="#s-state">What goes with long waits</a><a href="#s-bus">Bus arrivals</a><a href="#s-raw">Raw data</a></nav>
+<nav class="toc"><a href="#plan">Trip plan</a><a href="#s-x">Checkpoint explorer</a><a href="#s-daily">Day by day</a><a href="#s-wk">Day of week</a><a href="#s-dow">Weekday × hour</a><a href="#s-wp">Waypoints</a><a href="#s-state">What goes with long waits</a><a href="#s-bus">Bus arrivals</a><a href="#s-raw">Raw data</a><a href="#s-now"><b>Start now</b></a></nav>
 <span id="plan"></span>
 
 <div class="tiles" style="margin-top:16px" id="tiles"></div>
@@ -114,6 +114,12 @@ h3.sec{font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--
 <span style="flex:1"></span><button id="raw-csv">Download CSV</button><a href="../data/route.jsonl" download>route.jsonl</a><a href="../data/readings.jsonl" download>readings.jsonl</a></div>
 <div class="rawwrap"><table id="t-raw"></table></div><div class="controls"><button id="raw-prev">‹ Prev</button><span id="raw-page" style="color:var(--text2)"></span><button id="raw-next">Next ›</button></div>
 <p class="note">The .jsonl files hold everything the poller saved, including the full feed under <code>raw</code>. FIELDS.md in the repo explains each field.</p></div>
+
+<div class="card" id="s-now"><h2>If I leave Pamba now</h2><p class="sub" id="n-age"></p><div id="n-head" style="margin-top:12px"></div>
+<h2 style="font-size:14px;margin-top:20px">Leaving now or later</h2><p class="sub">Each row walks the route from that start time. Total runs from leaving Pamba to the end of the darshan queue. "If it goes badly" uses the 90th-percentile queue at each checkpoint.</p><div class="scroll"><table id="t-now"></table></div>
+<h2 style="font-size:14px;margin-top:20px">Next 12 hours, every 30 minutes</h2><p class="sub">Bar: expected total time to darshan for each start time. Light extension: the bad case. The darkest bar is the quickest start.</p><div id="c-now"></div><p class="note" id="n-best"></p>
+<h2 style="font-size:14px;margin-top:20px">Right now at each checkpoint</h2><div class="scroll"><table id="t-nowpts"></table></div>
+<p class="note">How this forecast works: for each checkpoint it starts from the latest reading and drifts back toward that checkpoint's typical wait for the time of day (same weekday once there are 3+ readings for that slot), halving the gap about every 2 hours. The walking time (180 min unless TREK_MIN is set) is split evenly between waypoints, and darshan is pushed to the next opening if the temple would be closed. It's an estimate from past readings, not a guarantee: the actual wait at Sannidhanam when you arrive can differ by an hour or more.</p></div>
 
 <p class="note">The planner splits the walking time evenly between waypoints and uses the typical wait at each point for the time you get there. Temple hours are assumptions (see src/model.ts). Treat results as rough until there are several days of data.</p>
 </main><div class="tip" id="tip"></div>
@@ -311,6 +317,42 @@ function xDays(S){const isS=I.places[X.p]==="Sannidhanam";const m=new Map();S.fo
 function xRender(){document.querySelectorAll("#x-gran button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.g===X.g));const S=xSeries();xTrend(S);xProfile(S);xDays(S)}
 $("#x-place").innerHTML=I.places.map((p,i)=>"<option value="+i+(i===X.p?" selected":"")+">"+p+"</option>").join("");$("#x-place").onchange=e=>{X.p=+e.target.value;xRender()};
 document.querySelectorAll("#x-gran button").forEach(b=>b.onclick=()=>{X.g=b.dataset.g;xRender()});xRender();
+function nowSection(){const R=D.route,step=D.trek/(R.length-1),TAU=180,S=30,NS=48,DW=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
+ const prof={},p90={},cnt={};I.places.forEach((pl,pi)=>{const B=Array.from({length:NS},()=>[]),BD=Array.from({length:7},()=>Array.from({length:NS},()=>[]));
+  I.raw.forEach(r=>{const v=r[pi+1];if(v==null)return;const s=Math.floor((+r[0].slice(11,13)*60+ +r[0].slice(14,16))/S),dw=new Date(r[0].slice(0,10)+"T00:00:00Z").getUTCDay();B[s].push(v);BD[dw][s].push(v)});
+  prof[pl]={all:B.map(a=>a.length?mean(a):null),dow:BD.map(d=>d.map(a=>a.length?mean(a):null)),dn:BD.map(d=>d.map(a=>a.length))};p90[pl]=B.map(a=>a.length?q90(a):null)});
+ const near=(arr,s)=>{for(let d=0;d<=NS/2;d++)for(const k of[s-d,s+d]){const v=arr[((k%NS)+NS)%NS];if(v!=null)return v}return 0};
+ const slotOf=t=>{const d=new Date(t);return Math.floor((d.getUTCHours()*60+d.getUTCMinutes())/S)};
+ const typ=(pl,t)=>{const P=prof[pl];if(!P)return 0;const s=slotOf(t),dw=new Date(t).getUTCDay();return P.dn[dw][s]>=3?P.dow[dw][s]:near(P.all,s)};
+ const bad=(pl,t)=>p90[pl]?near(p90[pl],slotOf(t)):0;
+ const lastT=istMs(D.lastIST),nowT=Date.now()+5.5*3600e3,age=Math.round((nowT-lastT)/60000);
+ const lat=Object.fromEntries(D.latest.map(p=>[p.place,p.waitMinutes])),dev={};R.forEach(pl=>{dev[pl]=lat[pl]==null?0:lat[pl]-typ(pl,lastT)});
+ const fc=(pl,t)=>Math.max(0,typ(pl,t)+dev[pl]*Math.exp(-Math.max(0,t-lastT)/60000/TAU));
+ const minOf=t=>{const d=new Date(t);return d.getUTCHours()*60+d.getUTCMinutes()};
+ const openAt=t=>{const m=minOf(t);for(const[a,b]of D.closed)if(m>=a&&m<b)return t+(b-m)*60000;return t};
+ const sim=(start,wf)=>{let t=start;const legs=[];for(let i=0;i<R.length-1;i++){const w=wf(R[i],t);legs.push({pl:R[i],at:t,w});t+=(w+step)*60000}const arrive=t,dq=wf("Sannidhanam",t),done=openAt(t+dq*60000);return{start,arrive,dq,done,total:(done-start)/60000,legs,hold:(done-(t+dq*60000))/60000}};
+ const clk=t=>{const d=new Date(t),dd=Math.floor(t/86400e3)-Math.floor(nowT/86400e3);return String(d.getUTCHours()).padStart(2,"0")+":"+String(d.getUTCMinutes()).padStart(2,"0")+(dd>0?" <span class=\"dim\">(+"+dd+"d)</span>":"")};
+ const dur=m=>Math.floor(m/60)+" h "+String(Math.round(m%60)).padStart(2,"0")+" m";
+ const now=sim(nowT,fc),nowBad=sim(nowT,(pl,t)=>Math.max(fc(pl,t),bad(pl,t)));
+ $("#n-head").innerHTML='<div class="tiles" style="margin:0"><div class="tile"><div class="k">Leave Pamba now</div><div class="v">'+clk(nowT)+'</div><div class="s">IST, '+DW[new Date(nowT).getUTCDay()]+'</div></div>'+
+  '<div class="tile"><div class="k">Reach Sannidhanam</div><div class="v">~'+clk(now.arrive)+'</div><div class="s">'+D.trek+' min walking + queues on the way</div></div>'+
+  '<div class="tile"><div class="k">Darshan queue there</div><div class="v">~'+Math.round(now.dq)+' min</div><div class="s">'+(now.hold>1?"plus "+Math.round(now.hold)+" min waiting for the temple to reopen":"expected when you arrive")+'</div></div>'+
+  '<div class="tile"><div class="k">Darshan done by</div><div class="v">~'+clk(now.done)+'</div><div class="s">about '+dur(now.total)+' in total</div></div>'+
+  '<div class="tile"><div class="k">If it goes badly</div><div class="v">'+dur(nowBad.total)+'</div><div class="s">done ~'+clk(nowBad.done)+' (90th-percentile queues)</div></div></div>';
+ $("#n-age").innerHTML="Based on the latest reading at <b>"+D.lastIST.slice(11)+" IST</b> ("+(age<=1?"just now":age+" min ago")+") and the time on your device ("+clk(nowT)+" IST). "+(age>90?'<b style="color:var(--bad,#c0392b)">The latest reading is over 90 minutes old, so treat this as a typical-day estimate.</b> ':"")+"Reload the page after the next poll to refresh it.";
+ const H=[0,30,60,120,180,300];$("#t-now").innerHTML='<tr><th>Leave Pamba</th><th></th><th>Reach Sannidhanam</th><th class="num">Darshan queue</th><th>Darshan done by</th><th class="num">Total</th><th class="num">If it goes badly</th></tr>'+
+  H.map(h=>{const t=nowT+h*60000,a=sim(t,fc),b=sim(t,(pl,x)=>Math.max(fc(pl,x),bad(pl,x)));return"<tr"+(h===0?' style="font-weight:600"':"")+"><td>"+clk(t)+'</td><td class="dim">'+(h===0?"now":"in "+(h<60?h+" min":h/60+" h"))+"</td><td>"+clk(a.arrive)+"</td>"+f(Math.round(a.dq)+(a.hold>1?" (+"+Math.round(a.hold)+" closed)":""))+"<td>"+clk(a.done)+"</td>"+f(dur(a.total))+f(dur(b.total))+"</tr>"}).join("");
+ const box=$("#c-now");box.innerHTML="";const N=25,pts=Array.from({length:N},(_,i)=>{const t=nowT+i*30*60000;return{t,a:sim(t,fc),b:sim(t,(pl,x)=>Math.max(fc(pl,x),bad(pl,x)))}});
+ const svg=el("svg",{viewBox:"0 0 "+W+" "+H.length*0+260,role:"img","aria-label":"Total time to darshan by start time over the next 12 hours"});box.appendChild(svg);const HH=260,ih=HH-M.t-M.b,bw=(W-M.l-M.r)/N;
+ const ymax=niceMax(Math.max(...pts.map(p=>p.b.total)));const y=v=>M.t+ih-(v/ymax)*ih;const stp=ymax<=360?60:120;for(let v=0;v<=ymax;v+=stp){el("line",{x1:M.l,x2:W-M.r,y1:y(v),y2:y(v),stroke:"var(--grid)"},svg);const tt=el("text",{x:M.l-6,y:y(v)+4,"text-anchor":"end"},svg);tt.textContent=v/60+"h"}
+ const best=pts.reduce((p,q)=>q.a.total<p.a.total?q:p);pts.forEach((p,i)=>{const x=M.l+i*bw;el("rect",{x:x+bw*.15,y:y(p.b.total),width:bw*.7,height:y(p.a.total)-y(p.b.total),rx:2,fill:"var(--s1soft)"},svg);
+  el("rect",{x:x+bw*.15,y:y(p.a.total),width:bw*.7,height:M.t+ih-y(p.a.total),rx:2,fill:p===best?"var(--r5)":i===0?"var(--r4)":"var(--r2)"},svg);
+  if(i%2===0){const tt=el("text",{x:x+bw/2,y:HH-8,"text-anchor":"middle"},svg);tt.textContent=i===0?"now":new Date(p.t).toISOString().slice(11,16)}
+  const hit=el("rect",{x,y:M.t,width:bw,height:ih,fill:"transparent"},svg);hit.addEventListener("mousemove",e=>showTip(e,"<b>Leave Pamba "+clk(p.t)+"</b><br>Darshan done ~"+clk(p.a.done)+" ("+dur(p.a.total)+")<br>Darshan queue ~"+Math.round(p.a.dq)+" min"+(p.a.hold>1?", +"+Math.round(p.a.hold)+" min closed":"")+"<br>Bad case "+dur(p.b.total)));hit.addEventListener("mouseleave",hideTip)});
+ $("#n-best").innerHTML="Quickest start in the next 12 hours: <b>leave Pamba at "+clk(best.t)+"</b>, darshan done ~"+clk(best.a.done)+" (about "+dur(best.a.total)+")"+(best===pts[0]?", which is now.":", "+Math.round(pts[0].a.total-best.a.total)+" min quicker than leaving now.");
+ $("#t-nowpts").innerHTML='<tr><th>Checkpoint</th><th class="num">Latest wait</th><th class="num">Typical at this time</th><th>Compared with typical</th><th class="num">Expected when you pass</th></tr>'+R.map(pl=>{const l=lat[pl],tv=typ(pl,lastT),leg=now.legs.find(g=>g.pl===pl),exp=pl==="Sannidhanam"?now.dq:leg?leg.w:null,d=l==null?null:l-tv;
+  return"<tr><td>"+pl+"</td>"+f(l)+f(Math.round(tv))+"<td>"+(d==null?'<span class="dim">no reading</span>':Math.abs(d)<5?"about normal":d>0?Math.round(d)+" min longer":Math.round(-d)+" min shorter")+"</td>"+f(exp==null?null:Math.round(exp)+(leg?" at "+clk(leg.at).replace(/ <.*/,""):" at "+clk(now.arrive).replace(/ <.*/,"")))+"</tr>"}).join("")}
+nowSection();setInterval(nowSection,60000);
 weekTable();daily();dow();wp();stateTables();busChart();rawInit();
 </script></body></html>`;
 
