@@ -978,3 +978,4 @@
 {"fetchedAt":"2026-12-24T19:15:40.166Z","fetchedAtIST":"2026-12-25 00:45","siteUpdated":"12:40 AM","crowdLevel":"Normal","waits":{"Pampa":50,"Sannidhanam":120},"queueFlow":"Slow-Moving Monitoring","ok":true}
 {"fetchedAt":"2026-12-24T19:30:37.063Z","ok":false,"error":"Error: HTTP 403"}
 {"fetchedAt":"2026-12-24T19:45:23.845Z","fetchedAtIST":"2026-12-25 01:15","siteUpdated":"12:40 AM","crowdLevel":"Normal","waits":{"Pampa":50,"Sannidhanam":120},"queueFlow":"Slow-Moving Monitoring","ok":true}
+{"fetchedAt":"2026-12-24T20:00:25.744Z","fetchedAtIST":"2026-12-25 01:30","siteUpdated":"1:26 AM","crowdLevel":"Normal","waits":{"Pampa":45,"Sannidhanam":120},"queueFlow":"Slow-Moving Monitoring","ok":true}
