@@ -1180,3 +1180,4 @@
 {"fetchedAt":"2026-12-26T19:45:19.354Z","fetchedAtIST":"2026-12-27 01:15","siteUpdated":"12:28 AM","crowdLevel":"Normal","waits":{"Pampa":25,"Sannidhanam":60},"queueFlow":"Slow-Moving Monitoring","ok":true}
 {"fetchedAt":"2026-12-26T20:00:26.147Z","fetchedAtIST":"2026-12-27 01:30","siteUpdated":"1:21 AM","crowdLevel":"Normal","waits":{"Pampa":25,"Sannidhanam":60},"queueFlow":"Normal Monitoring","ok":true}
 {"fetchedAt":"2026-12-26T20:15:20.720Z","fetchedAtIST":"2026-12-27 01:45","siteUpdated":"1:21 AM","crowdLevel":"Normal","waits":{"Pampa":25,"Sannidhanam":60},"queueFlow":"Normal Monitoring","ok":true}
+{"fetchedAt":"2026-12-26T20:30:38.320Z","ok":false,"error":"Error: HTTP 403"}
