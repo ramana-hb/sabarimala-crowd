@@ -9,7 +9,9 @@ const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
 type Row = { fetchedAtIST?: string; ok: boolean; crowdLevel?: string | null; waits?: Record<string, number> };
 const rows: Row[] = (await readFile(file, "utf8")).split("\n").filter(Boolean).map((l) => JSON.parse(l));
-const good = rows.filter((r) => r.ok && r.fetchedAtIST && r.waits && loc in r.waits);
+// Skip polls that re-captured the same portal snapshot (same "siteUpdated" as the previous good row).
+const good = rows.filter((r) => r.ok && r.fetchedAtIST && r.waits && loc in r.waits)
+  .filter((r, i, a) => !(r as { siteUpdated?: string }).siteUpdated || i === 0 || (r as { siteUpdated?: string }).siteUpdated !== (a[i - 1] as { siteUpdated?: string }).siteUpdated);
 
 if (good.length === 0) {
   console.log(`No readings with a "${loc}" wait yet (${rows.length} lines in ${file}).`);

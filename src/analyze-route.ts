@@ -2,7 +2,8 @@
 import { readFile } from "node:fs/promises";
 import { istStamp } from "./parse.ts";
 const file = process.env.ROUTE_FILE ?? "data/route.jsonl";
-const rows = (await readFile(file, "utf8")).split("\n").filter(Boolean).map((l) => JSON.parse(l)).filter((r) => r.ok);
+import { readLines } from "./model.ts";
+const rows: any[] = readLines(await readFile(file, "utf8")); // one line per distinct portal snapshot
 const t = new Map<string, Map<number, number[]>>();
 const levels = new Map<string, Map<string, number>>();
 for (const r of rows) {

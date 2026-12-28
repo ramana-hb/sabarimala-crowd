@@ -1,7 +1,7 @@
 // Builds a self-contained static page, report/index.html, from data/route.jsonl (+ data/readings.jsonl).
 //   npm run report      (the poller also rebuilds it after every poll)
 import { readFile, writeFile, mkdir } from "node:fs/promises";
-import { buildModel, readLines, ROUTE, NADA_CLOSED, SLOT, DOW_KEYS, type RouteLine } from "./model.ts";
+import { buildModel, readAllLines, dedupeLines, ROUTE, NADA_CLOSED, SLOT, DOW_KEYS, type RouteLine } from "./model.ts";
 import { istStamp } from "./parse.ts";
 import { buildInsights, type Reading } from "./insights.ts";
 
@@ -13,7 +13,8 @@ const TREK = Number(process.env.TREK_MIN ?? 180);
 async function readText(p: string): Promise<string> { try { return await readFile(p, "utf8"); } catch { return ""; } }
 
 export async function buildReport(): Promise<string> {
-  const lines: RouteLine[] = readLines(await readText(ROUTE_FILE));
+  const all = readAllLines(await readText(ROUTE_FILE));
+  const { lines, skipped } = dedupeLines(all);
   const last = lines.at(-1);
   const cutoff = Date.now() - 3 * 86400_000;
   const recent = lines.filter((l) => Date.parse(l.fetchedAt) >= cutoff).map((l) => ({
@@ -22,7 +23,7 @@ export async function buildReport(): Promise<string> {
   }));
   const data = {
     generatedIST: istStamp(new Date()),
-    count: lines.length,
+    count: lines.length, polls: all.length, skipped,
     firstIST: lines[0] ? istStamp(new Date(lines[0].fetchedAt)) : null,
     lastIST: last ? istStamp(new Date(last.fetchedAt)) : null,
     latest: last?.summary?.points ?? [],
@@ -191,7 +192,7 @@ function tiles(m){const box=$("#tiles");if(!m.used){box.innerHTML='<div class="t
 function latest(){const t=$("#t-latest");t.innerHTML="<tr><th>Waypoint</th><th>Crowd</th><th>Wait</th><th>Queue</th></tr>"+D.latest.map(p=>"<tr><td>"+p.place+"</td><td>"+(p.crowdLevel||"–")+"</td><td>"+(p.waitText||"–")+"</td><td>"+([p.queueMovement,p.queueStatus].filter(Boolean).join(", ")||"–")+"</td></tr>").join("")}
 
 function render(days){const m=D.models[days];document.querySelectorAll(".filters button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.d===days));tiles(m);darshan(m);total(m);heat(m)}
-$("#meta").textContent=D.count+" waypoint readings"+(D.firstIST?", "+D.firstIST+" to "+D.lastIST+" IST":"")+". Page built "+D.generatedIST+" IST.";$("#trek").textContent=D.trek+" min";
+$("#meta").textContent=D.count+" distinct waypoint readings"+(D.skipped?" ("+D.skipped+" repeated polls of an unchanged portal snapshot ignored)":"")+(D.firstIST?", "+D.firstIST+" to "+D.lastIST+" IST":"")+". Page built "+D.generatedIST+" IST.";$("#trek").textContent=D.trek+" min";
 document.querySelectorAll(".filters button").forEach(b=>b.onclick=()=>render(b.dataset.d));render("all");recent();latest();
 const I=D.ins, esc=v=>String(v).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"})[c]), f=v=>v==null?'<td class="num dim">–</td>':'<td class="num">'+v+'</td>';
 const ramp7=["--r0","--r1","--r2","--r3","--r4","--r5","--r6"];

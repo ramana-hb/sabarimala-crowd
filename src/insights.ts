@@ -119,7 +119,7 @@ export function buildInsights(rawLines: RouteLine[], readings: Reading[]) {
   const nearest = (t: number) => { let best: (typeof portal)[number] | null = null; for (const p of portal) if (Math.abs(p.t - t) < 5 * 60e3 && (!best || Math.abs(p.t - t) < Math.abs(best.t - t))) best = p; return best?.x; };
   const rawCols = ["IST", ...PLACES.map((p) => p + " (min)"), "Sannidhanam crowd", "Sannidhanam queue", "Notices at waypoints", "Weather (Sannidhanam)", "Temp °C", "Bus pax last hour", "Portal crowd", "Portal queue flow"];
   const raw = rows.map((r) => {
-    const s = r.pts.Sannidhanam, wx = s?.weather ?? r.pts.Pamba?.weather, p = nearest(Date.parse(r.l.fetchedAt));
+    const s = r.pts.Sannidhanam, wx = s?.weather ?? r.pts.Pamba?.weather, p = nearest(Date.parse(r.l.polledAt ?? r.l.fetchedAt));
     const notes = PLACES.filter((pl) => r.pts[pl]?.queueStatus).map((pl) => `${pl}: ${r.pts[pl].queueStatus}`).join("; ");
     return [r.ist, ...PLACES.map((pl) => r.pts[pl]?.waitMinutes ?? null), s?.crowdLevel ?? null, s?.queueMovement ?? null, notes || null,
       wx?.condition ?? null, wx?.tempC ?? null, r.l.summary!.ksrtcBus?.lastHour?.passengersArrived ?? null, p?.crowdLevel ?? null, p?.queueFlow ?? null];

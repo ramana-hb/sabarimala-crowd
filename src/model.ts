@@ -11,7 +11,7 @@ export const DOW_KEYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"] as con
 export type Days = "all" | "weekday" | "weekend" | (typeof DOW_KEYS)[number];
 
 export type RouteLine = {
-  ok: boolean; fetchedAt: string;
+  ok: boolean; fetchedAt: string; polledAt?: string;
   summary?: { points: { place: string; crowdLevel: string | null; waitMinutes: number | null; waitText: string | null; queueMovement: string | null; queueStatus: string | null }[] };
 };
 export type Plan = { start: number; arrive: number; darshanWait: number; darshanAt: number; total: number };
@@ -22,8 +22,30 @@ export type Model = {
   plans: Plan[];
 };
 
-export function readLines(text: string): RouteLine[] {
+// The portal only publishes a new snapshot every ~30 min (sometimes hours), while we poll every
+// 15 min, so many polls re-capture the same snapshot. Keep one line per distinct `siteUpdated`
+// and time it by when the portal updated, not when we fetched (the original poll time is kept
+// as `polledAt`). Lines without `siteUpdated` (older format) are kept as they are.
+export function dedupeLines<T extends RouteLine>(lines: T[]): { lines: T[]; skipped: number } {
+  const seen = new Set<string>();
+  const out: T[] = [];
+  for (const l of lines) {
+    const su = (l.summary as { siteUpdated?: string | null } | undefined)?.siteUpdated;
+    if (!su) { out.push(l); continue; }
+    if (seen.has(su)) continue;
+    seen.add(su);
+    const t = Date.parse(su);
+    out.push(Number.isNaN(t) ? l : { ...l, polledAt: l.fetchedAt, fetchedAt: new Date(t).toISOString() });
+  }
+  out.sort((a, b) => Date.parse(a.fetchedAt) - Date.parse(b.fetchedAt));
+  return { lines: out, skipped: lines.length - out.length };
+}
+
+export function readAllLines(text: string): RouteLine[] {
   return text.split("\n").filter(Boolean).map((l) => JSON.parse(l)).filter((l) => l.ok && l.summary);
+}
+export function readLines(text: string): RouteLine[] {
+  return dedupeLines(readAllLines(text)).lines;
 }
 
 export function isClosed(minute: number): boolean {

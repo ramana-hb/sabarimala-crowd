@@ -12,7 +12,7 @@
     "poll:once": "node --experimental-strip-types --no-warnings src/poll.ts --once",
     "dump": "node --experimental-strip-types --no-warnings src/poll.ts --dump",
     "analyze": "node --experimental-strip-types --no-warnings src/analyze.ts",
-    "test": "node --experimental-strip-types --no-warnings --test src/parse.test.ts",
+    "test": "node --experimental-strip-types --no-warnings --test src/parse.test.ts src/model.test.ts",
     "analyze:route": "node --experimental-strip-types --no-warnings src/analyze-route.ts",
     "plan": "node --experimental-strip-types --no-warnings src/plan.ts",
     "report": "node --experimental-strip-types --no-warnings src/report.ts"
