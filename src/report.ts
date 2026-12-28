@@ -117,15 +117,16 @@ h3.sec{font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--
 <p class="note">The .jsonl files hold everything the poller saved, including the full feed under <code>raw</code>. FIELDS.md in the repo explains each field.</p></div>
 
 <div class="card" id="s-now"><h2>If I leave Pamba now</h2><p class="sub" id="n-age"></p><div id="n-head" style="margin-top:12px"></div>
-<h2 style="font-size:14px;margin-top:20px">Leaving now or later</h2><p class="sub">Each row walks the route from that start time. Total runs from leaving Pamba to the end of the darshan queue. "If it goes badly" uses the 90th-percentile queue at each checkpoint.</p><div class="scroll"><table id="t-now"></table></div>
+<div class="n-open"><h2 style="font-size:14px;margin-top:20px">Leaving now or later</h2><p class="sub">Each row walks the route from that start time. Total runs from leaving Pamba to the end of the darshan queue. "If it goes badly" uses the 90th-percentile queue at each checkpoint.</p><div class="scroll"><table id="t-now"></table></div>
 <h2 style="font-size:14px;margin-top:20px">Next 12 hours, every 30 minutes</h2><p class="sub">Bar: expected total time to darshan for each start time. Light extension: the bad case. The darkest bar is the quickest start.</p><div id="c-now"></div><p class="note" id="n-best"></p>
-<h2 style="font-size:14px;margin-top:20px">Right now at each checkpoint</h2><div class="scroll"><table id="t-nowpts"></table></div>
-<p class="note">How this forecast works: for each checkpoint it starts from the latest reading and drifts back toward that checkpoint's typical wait for the time of day (same weekday once there are 3+ readings for that slot), halving the gap about every 2 hours. The walking time (180 min unless TREK_MIN is set) is split evenly between waypoints, and darshan is pushed to the next opening if the temple would be closed. It's an estimate from past readings, not a guarantee: the actual wait at Sannidhanam when you arrive can differ by an hour or more.</p></div>
+<h2 style="font-size:14px;margin-top:20px">Right now at each checkpoint</h2><div class="scroll"><table id="t-nowpts"></table></div></div>
+<p class="note n-open">How this forecast works: for each checkpoint it starts from the latest reading and drifts back toward that checkpoint's typical wait for the time of day (same weekday once there are 3+ readings for that slot), halving the gap about every 2 hours. The walking time (180 min unless TREK_MIN is set) is split evenly between waypoints, and darshan is pushed to the next opening if the temple would be closed. It's an estimate from past readings, not a guarantee: the actual wait at Sannidhanam when you arrive can differ by an hour or more.</p></div>
 
 <p class="note">The planner splits the walking time evenly between waypoints and uses the typical wait at each point for the time you get there. Temple hours are assumptions (see src/model.ts). Treat results as rough until there are several days of data.</p>
 </main><div class="tip" id="tip"></div>
 <script>
 const D=/*DATA*/null;
+const CL=D.ins.closed,CLD=new Set(CL.days),DWN0=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
 const $=s=>document.querySelector(s), NS="http://www.w3.org/2000/svg";
 const el=(t,a={},p)=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);if(p)p.appendChild(e);return e};
 const hm=m=>{m=Math.round(m);const d=Math.floor(m/1440),r=((m%1440)+1440)%1440;return String(Math.floor(r/60)).padStart(2,"0")+":"+String(r%60).padStart(2,"0")+(d>0?" (+"+d+"d)":"")};
@@ -192,22 +193,23 @@ function tiles(m){const box=$("#tiles");if(!m.used){box.innerHTML='<div class="t
 function latest(){const t=$("#t-latest");t.innerHTML="<tr><th>Waypoint</th><th>Crowd</th><th>Wait</th><th>Queue</th></tr>"+D.latest.map(p=>"<tr><td>"+p.place+"</td><td>"+(p.crowdLevel||"–")+"</td><td>"+(p.waitText||"–")+"</td><td>"+([p.queueMovement,p.queueStatus].filter(Boolean).join(", ")||"–")+"</td></tr>").join("")}
 
 function render(days){const m=D.models[days];document.querySelectorAll(".filters button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.d===days));tiles(m);darshan(m);total(m);heat(m)}
-$("#meta").textContent=D.count+" distinct waypoint readings"+(D.skipped?" ("+D.skipped+" repeated polls of an unchanged portal snapshot ignored)":"")+(D.firstIST?", "+D.firstIST+" to "+D.lastIST+" IST":"")+". Page built "+D.generatedIST+" IST.";$("#trek").textContent=D.trek+" min";
+$("#meta").textContent=(CL.gaps.some(g=>!g.to)?"No new readings since "+D.lastIST+" IST: temple treated as closed. ":"")+D.count+" distinct waypoint readings"+(D.skipped?" ("+D.skipped+" repeated polls of an unchanged portal snapshot ignored)":"")+(D.firstIST?", "+D.firstIST+" to "+D.lastIST+" IST":"")+". Page built "+D.generatedIST+" IST.";$("#trek").textContent=D.trek+" min";
 document.querySelectorAll(".filters button").forEach(b=>b.onclick=()=>render(b.dataset.d));render("all");recent();latest();
 const I=D.ins, esc=v=>String(v).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"})[c]), f=v=>v==null?'<td class="num dim">–</td>':'<td class="num">'+v+'</td>';
 const ramp7=["--r0","--r1","--r2","--r3","--r4","--r5","--r6"];
-function daily(){const box=$("#c-daily"),ds=I.daily;box.innerHTML="";if(!ds.length){box.textContent="No data yet.";return}
+function daily(){const box=$("#c-daily"),ds=[...I.daily,...CL.days.map(d=>({date:d,dow:DWN0[new Date(d+"T00:00:00Z").getUTCDay()],closed:true}))].sort((a,b)=>a.date.localeCompare(b.date));box.innerHTML="";if(!ds.length){box.textContent="No data yet.";return}
  const svg=el("svg",{viewBox:"0 0 "+W+" "+H,role:"img","aria-label":"Daily darshan queue"});box.appendChild(svg);const ih=H-M.t-M.b;const ymax=niceMax(Math.max(...ds.map(d=>d.sMax||0)));const y=v=>M.t+ih-(v/ymax)*ih;
  const g=el("g",{},svg);const step=ymax<=60?15:ymax<=180?30:60;for(let v=0;v<=ymax;v+=step){el("line",{x1:M.l,x2:W-M.r,y1:y(v),y2:y(v),stroke:"var(--grid)"},g);const t=el("text",{x:M.l-6,y:y(v)+4,"text-anchor":"end"},g);t.textContent=v+(v?"m":"")}
  const bw=Math.min(60,(W-M.l-M.r)/ds.length);ds.forEach((d,i)=>{const cx=M.l+(i+.5)*(W-M.l-M.r)/ds.length;
-  if(d.sAvg!=null){el("rect",{x:cx-bw*.35,y:y(d.sAvg),width:bw*.7,height:M.t+ih-y(d.sAvg),rx:3,fill:"var(--r2)"},svg);el("line",{x1:cx,x2:cx,y1:y(d.sMin),y2:y(d.sMax),stroke:"var(--r6)","stroke-width":1.5},svg);
+  if(d.closed){el("rect",{x:cx-bw*.35,y:M.t,width:bw*.7,height:ih,rx:3,fill:"var(--closed)"},svg);const ct=el("text",{x:cx,y:M.t+ih/2,"text-anchor":"middle",transform:"rotate(-90 "+cx+" "+(M.t+ih/2)+")"},svg);ct.textContent="Temple closed"}
+  else if(d.sAvg!=null){el("rect",{x:cx-bw*.35,y:y(d.sAvg),width:bw*.7,height:M.t+ih-y(d.sAvg),rx:3,fill:"var(--r2)"},svg);el("line",{x1:cx,x2:cx,y1:y(d.sMin),y2:y(d.sMax),stroke:"var(--r6)","stroke-width":1.5},svg);
    for(const v of[d.sMin,d.sMax])el("line",{x1:cx-6,x2:cx+6,y1:y(v),y2:y(v),stroke:"var(--r6)","stroke-width":1.5},svg);
    if(d.sP90!=null)el("circle",{cx,cy:y(d.sP90),r:4.5,fill:"var(--surface)",stroke:"var(--r6)","stroke-width":2},svg)}
   const t=el("text",{x:cx,y:H-8,"text-anchor":"middle"},svg);t.textContent=d.date.slice(5)+" "+d.dow;
   const hit=el("rect",{x:cx-(W-M.l-M.r)/ds.length/2,y:M.t,width:(W-M.l-M.r)/ds.length,height:ih,fill:"transparent"},svg);
-  hit.addEventListener("mousemove",e=>showTip(e,"<b>"+d.date+" ("+d.dow+")</b><br>Avg "+d.sAvg+" min · median "+d.sMed+" · p90 "+d.sP90+"<br>Range "+d.sMin+"–"+d.sMax+"<br>"+d.n+" readings"));hit.addEventListener("mouseleave",hideTip)});
+  hit.addEventListener("mousemove",e=>showTip(e,d.closed?"<b>"+d.date+" ("+d.dow+")</b><br>No readings: treated as temple closed":"<b>"+d.date+" ("+d.dow+")</b><br>Avg "+d.sAvg+" min · median "+d.sMed+" · p90 "+d.sP90+"<br>Range "+d.sMin+"–"+d.sMax+"<br>"+d.n+" readings"));hit.addEventListener("mouseleave",hideTip)});
  $("#t-daily").innerHTML='<tr><th>Date</th><th>Day</th><th class="num">Readings</th><th class="num">Sannidhanam avg</th><th class="num">median</th><th class="num">p90</th><th class="num">min</th><th class="num">max</th><th class="num">Pamba avg</th><th class="num">Busy %</th><th class="num">Spot booking suspended %</th><th class="num">KSRTC pax arrived</th></tr>'+
-  ds.map(d=>"<tr><td>"+d.date+"</td><td>"+d.dow+"</td>"+f(d.n)+f(d.sAvg)+f(d.sMed)+f(d.sP90)+f(d.sMin)+f(d.sMax)+f(d.pAvg)+f(d.busyPct)+f(d.spotPct)+f(d.busPax==null?null:d.busPax.toLocaleString())+"</tr>").join("")}
+  ds.map(d=>d.closed?"<tr><td>"+d.date+"</td><td>"+d.dow+'</td><td colspan="11" class="dim">Temple closed (no portal readings), left out of all averages</td></tr>':"<tr><td>"+d.date+"</td><td>"+d.dow+"</td>"+f(d.n)+f(d.sAvg)+f(d.sMed)+f(d.sP90)+f(d.sMin)+f(d.sMax)+f(d.pAvg)+f(d.busyPct)+f(d.spotPct)+f(d.busPax==null?null:d.busPax.toLocaleString())+"</tr>").join("")}
 
 function dow(){const box=$("#c-dow"),A=I.dowHour.avg,N=I.dowHour.n;box.innerHTML="";const rh=26,L=50,HH=M.t+7*rh+M.b,cw=(W-L-M.r)/24;
  const svg=el("svg",{viewBox:"0 0 "+W+" "+HH,role:"img","aria-label":"Darshan queue by weekday and hour"});box.appendChild(svg);
@@ -276,9 +278,10 @@ function xTrend(S){const box=$("#c-xtrend");box.innerHTML="";if(!S.length){box.t
  else{const gm=+g*1000,m=new Map();for(const s of S){const k=Math.floor(s.t/gm)*gm;(m.get(k)||m.set(k,[]).get(k)).push(s.v)}
   P=[...m].sort((a,b)=>a[0]-b[0]).map(([k,a])=>({t:k+gm/2,k,avg:mean(a),p90:q90(a),min:Math.min(...a),max:Math.max(...a),n:a.length,label:xLabel(k,g)}))}
  const svg=el("svg",{viewBox:"0 0 "+W+" "+H,role:"img","aria-label":"Wait over the full period"});box.appendChild(svg);const ih=H-M.t-M.b;
- const t0=Math.min(...P.map(p=>p.t)),t1=Math.max(t0+3600e3,...P.map(p=>p.t));const x=t=>M.l+(t-t0)/(t1-t0)*(W-M.l-M.r);
+ const nowT0=Date.now()+5.5*3600e3,ongoing=CL.gaps.some(g=>!g.to);const t0=Math.min(...P.map(p=>p.t)),t1=Math.max(t0+3600e3,...P.map(p=>p.t),ongoing?nowT0:0);const x=t=>M.l+(t-t0)/(t1-t0)*(W-M.l-M.r);
  const ymax=niceMax(Math.max(...P.map(p=>p.max??p.avg)));const y=v=>M.t+ih-(v/ymax)*ih;const step=ymax<=60?15:ymax<=180?30:60;
  for(let v=0;v<=ymax;v+=step){el("line",{x1:M.l,x2:W-M.r,y1:y(v),y2:y(v),stroke:"var(--grid)"},svg);const tt=el("text",{x:M.l-6,y:y(v)+4,"text-anchor":"end"},svg);tt.textContent=v+(v?"m":"")}
+ CL.gaps.forEach(g=>{const a=Math.max(t0,istMs(g.from)),b=Math.min(t1,g.to?istMs(g.to):nowT0);if(b<=a)return;el("rect",{x:x(a),y:M.t,width:x(b)-x(a),height:ih,fill:"var(--closed)"},svg);if(x(b)-x(a)>70){const ct=el("text",{x:(x(a)+x(b))/2,y:M.t+14,"text-anchor":"middle"},svg);ct.textContent="Temple closed"}});
  let lx=-99;for(let t=Math.ceil(t0/86400e3)*86400e3;t<=t1;t+=86400e3){const xx=x(t);el("line",{x1:xx,x2:xx,y1:M.t,y2:M.t+ih,stroke:"var(--grid)","stroke-dasharray":"2 3"},svg);if(xx-lx>46){lx=xx;const tt=el("text",{x:xx,y:H-8,"text-anchor":"middle"},svg);tt.textContent=new Date(t).toISOString().slice(5,10)+" "+DWN[new Date(t).getUTCDay()]}}
  const gapMs=g==="raw"?3*3600e3:2.5*(+g)*1000,segs=[];let cur=[];P.forEach((p,i)=>{if(i&&p.t-P[i-1].t>gapMs){segs.push(cur);cur=[]}cur.push(p)});segs.push(cur);
  const line=(seg,key)=>seg.map((p,i)=>(i?"L":"M")+x(p.t)+","+y(p[key])).join("");
@@ -307,12 +310,12 @@ function xProfile(S){const box=$("#c-xprof");box.innerHTML="";const isS=I.places
  const rank=A.map((v,i)=>({v,i,n:B[i].length})).filter(o=>o.v!=null&&!(isS&&isClosedSlot(o.i))).sort((a,b)=>a.v-b.v||a.i-b.i);
  $("#x-best-all").innerHTML="<b>Best times overall"+(isS?" to join the darshan queue":"")+", in order:</b> "+rank.slice(0,8).map((o,k)=>'<span class="chip'+(k<3?" top":"")+'"><b>#'+(k+1)+"</b>"+hm(o.i*D.slot)+" · "+rnd(o.v)+" min</span>").join("")}
 function xDays(S){const isS=I.places[X.p]==="Sannidhanam";const m=new Map();S.forEach(s=>{const d=s.s.slice(0,10);(m.get(d)||m.set(d,[]).get(d)).push(s)});
- const rows=[...m].sort((a,b)=>b[0].localeCompare(a[0])).map(([d,ss])=>{const v=ss.map(s=>s.v);const sl=new Map();ss.forEach(s=>{const i=Math.floor((+s.s.slice(11,13)*60+ +s.s.slice(14,16))/D.slot);(sl.get(i)||sl.set(i,[]).get(i)).push(s.v)});
+ const rows=[...[...m],...CL.days.filter(d=>!m.has(d)).map(d=>[d,null])].sort((a,b)=>b[0].localeCompare(a[0])).map(([d,ss])=>{if(!ss)return{d,dow:DWN[new Date(d+"T00:00:00Z").getUTCDay()],closed:true};const v=ss.map(s=>s.v);const sl=new Map();ss.forEach(s=>{const i=Math.floor((+s.s.slice(11,13)*60+ +s.s.slice(14,16))/D.slot);(sl.get(i)||sl.set(i,[]).get(i)).push(s.v)});
   const rank=[...sl].map(([i,a])=>({i,v:mean(a)})).filter(o=>!(isS&&isClosedSlot(o.i))).sort((a,b)=>a.v-b.v||a.i-b.i);
   return{d,dow:DWN[new Date(d+"T00:00:00Z").getUTCDay()],n:v.length,avg:rnd(mean(v)),med:rnd(qMed(v)),p90:rnd(q90(v)),min:Math.min(...v),max:Math.max(...v),rank}});
  const chip=(o,k)=>'<span class="chip'+(k<3?" top":"")+'"><b>#'+(k+1)+"</b>"+hm(o.i*D.slot)+" · "+rnd(o.v)+" min</span>";
  $("#t-xday").innerHTML='<tr><th>Date</th><th>Day</th><th class="num">Readings</th><th class="num">Avg</th><th class="num">Median</th><th class="num">p90</th><th class="num">Min</th><th class="num">Max</th><th>Best times that day, in order (half-hour start · avg wait)</th></tr>'+
-  rows.map(r=>"<tr><td>"+r.d+"</td><td>"+r.dow+"</td>"+f(r.n)+f(r.avg)+f(r.med)+f(r.p90)+f(r.min)+f(r.max)+'<td style="white-space:normal;min-width:420px">'+r.rank.slice(0,5).map(chip).join("")+
+  rows.map(r=>r.closed?"<tr><td>"+r.d+"</td><td>"+r.dow+'</td><td colspan="7" class="dim">Temple closed (no portal readings)</td></tr>':"<tr><td>"+r.d+"</td><td>"+r.dow+"</td>"+f(r.n)+f(r.avg)+f(r.med)+f(r.p90)+f(r.min)+f(r.max)+'<td style="white-space:normal;min-width:420px">'+r.rank.slice(0,5).map(chip).join("")+
   (r.rank.length>5?'<details style="display:inline"><summary style="display:inline">+'+(r.rank.length-5)+" more</summary>"+r.rank.slice(5).map((o,k)=>chip(o,k+5)).join("")+"</details>":"")+"</td></tr>").join("");
  $("#x-day-sub").textContent="Newest day first. Best times rank that day's half-hour slots from shortest to longest average wait"+(isS?", leaving out the hours the temple is assumed closed. For Sannidhanam this is the best time to join the darshan queue.":".")+" Days with few readings (the first and the current day) cover only part of the day."}
 function xRender(){document.querySelectorAll("#x-gran button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.g===X.g));const S=xSeries();xTrend(S);xProfile(S);xDays(S)}
@@ -327,6 +330,9 @@ function nowSection(){const R=D.route,step=D.trek/(R.length-1),TAU=180,S=30,NS=4
  const typ=(pl,t)=>{const P=prof[pl];if(!P)return 0;const s=slotOf(t),dw=new Date(t).getUTCDay();return P.dn[dw][s]>=3?P.dow[dw][s]:near(P.all,s)};
  const bad=(pl,t)=>p90[pl]?near(p90[pl],slotOf(t)):0;
  const lastT=istMs(D.lastIST),nowT=Date.now()+5.5*3600e3,age=Math.round((nowT-lastT)/60000);
+ const shut=age>=I.closedGapH*60;document.querySelectorAll("#s-now .n-open").forEach(e=>e.style.display=shut?"none":"");
+ if(shut){const hh=Math.floor(age/60),dd=Math.floor(hh/24);$("#n-head").innerHTML='<div class="tile" style="border-left:4px solid var(--r5)"><div class="k">Temple appears closed</div><div class="v" style="font-size:22px">No new portal reading for '+(dd?dd+" d "+(hh%24)+" h":hh+" h")+'</div><div class="s">Last reading '+D.lastIST+' IST. With no readings, this report treats the temple as closed, so there is no forecast. It comes back automatically with the first new reading after the temple reopens.</div></div>';
+  $("#n-age").textContent="Checked against the time on your device ("+new Date(nowT).toISOString().slice(0,16).replace("T"," ")+" IST).";return}
  const lat=Object.fromEntries(D.latest.map(p=>[p.place,p.waitMinutes])),dev={};R.forEach(pl=>{dev[pl]=lat[pl]==null?0:lat[pl]-typ(pl,lastT)});
  const fc=(pl,t)=>Math.max(0,typ(pl,t)+dev[pl]*Math.exp(-Math.max(0,t-lastT)/60000/TAU));
  const minOf=t=>{const d=new Date(t);return d.getUTCHours()*60+d.getUTCMinutes()};

@@ -44,7 +44,28 @@ export function pearson(xs: number[], ys: number[]): number | null {
   return sxx && syy ? sxy / Math.sqrt(sxx * syy) : null;
 }
 
-export function buildInsights(rawLines: RouteLine[], readings: Reading[]) {
+// A stretch with no new portal reading for this long is treated as the temple being closed
+// (e.g. between Mandala Pooja and Makaravilakku): no data is invented for it and it is left
+// out of every average.
+export const CLOSED_GAP_H = 3;
+
+export function closedPeriods(times: number[], now: number) {
+  const gaps: { from: string; to: string | null; hours: number }[] = [];
+  const ist = (t: number) => istStamp(new Date(t));
+  for (let i = 1; i < times.length; i++) {
+    const h = (times[i] - times[i - 1]) / 3600e3;
+    if (h >= CLOSED_GAP_H) gaps.push({ from: ist(times[i - 1]), to: ist(times[i]), hours: Math.round(h) });
+  }
+  if (times.length) { const h = (now - times[times.length - 1]) / 3600e3; if (h >= CLOSED_GAP_H) gaps.push({ from: ist(times[times.length - 1]), to: null, hours: Math.round(h) }); }
+  const have = new Set(times.map((t) => ist(t).slice(0, 10)));
+  const days: string[] = [];
+  if (times.length) for (let d = new Date(`${ist(times[0]).slice(0, 10)}T00:00:00Z`); d.toISOString().slice(0, 10) <= ist(now).slice(0, 10); d.setUTCDate(d.getUTCDate() + 1)) {
+    const k = d.toISOString().slice(0, 10); if (!have.has(k)) days.push(k);
+  }
+  return { gaps, days };
+}
+
+export function buildInsights(rawLines: RouteLine[], readings: Reading[], now = Date.now()) {
   const lines = rawLines as FullLine[];
   const rows = lines.map((l) => {
     const ist = istStamp(new Date(l.fetchedAt));
@@ -125,5 +146,6 @@ export function buildInsights(rawLines: RouteLine[], readings: Reading[]) {
       wx?.condition ?? null, wx?.tempC ?? null, r.l.summary!.ksrtcBus?.lastHour?.passengersArrived ?? null, p?.crowdLevel ?? null, p?.queueFlow ?? null];
   });
 
-  return { places: PLACES, daily, dowHour, waypoints, states, lags, busSeries, rawCols, raw };
+  const closed = closedPeriods(rows.map((r) => Date.parse(r.l.fetchedAt)), now);
+  return { places: PLACES, closed, closedGapH: CLOSED_GAP_H, daily, dowHour, waypoints, states, lags, busSeries, rawCols, raw };
 }
