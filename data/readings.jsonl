@@ -1528,3 +1528,4 @@
 {"fetchedAt":"2026-12-30T08:30:24.505Z","fetchedAtIST":"2026-12-30 14:00","siteUpdated":"1:26 PM","crowdLevel":"Normal","waits":{"Pampa":5,"Sannidhanam":5},"queueFlow":"Normal Monitoring","ok":true}
 {"fetchedAt":"2026-12-30T08:45:20.277Z","fetchedAtIST":"2026-12-30 14:15","siteUpdated":"1:26 PM","crowdLevel":"Normal","waits":{"Pampa":5,"Sannidhanam":5},"queueFlow":"Normal Monitoring","ok":true}
 {"fetchedAt":"2026-12-30T09:00:25.541Z","fetchedAtIST":"2026-12-30 14:30","siteUpdated":"1:26 PM","crowdLevel":"Normal","waits":{"Pampa":5,"Sannidhanam":5},"queueFlow":"Normal Monitoring","ok":true}
+{"fetchedAt":"2026-12-30T09:15:41.487Z","ok":false,"error":"Error: HTTP 403"}
