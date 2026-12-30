@@ -1530,3 +1530,4 @@
 {"fetchedAt":"2026-12-30T09:00:25.541Z","fetchedAtIST":"2026-12-30 14:30","siteUpdated":"1:26 PM","crowdLevel":"Normal","waits":{"Pampa":5,"Sannidhanam":5},"queueFlow":"Normal Monitoring","ok":true}
 {"fetchedAt":"2026-12-30T09:15:41.487Z","ok":false,"error":"Error: HTTP 403"}
 {"fetchedAt":"2026-12-30T09:30:39.087Z","ok":false,"error":"Error: HTTP 403"}
+{"fetchedAt":"2026-12-30T09:45:21.639Z","fetchedAtIST":"2026-12-30 15:15","siteUpdated":"2:42 PM","crowdLevel":"Normal","waits":{"Pampa":5,"Sannidhanam":60},"queueFlow":"Stagnant Monitoring","ok":true}
